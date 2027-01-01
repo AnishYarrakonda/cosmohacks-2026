@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { LINES } from '../src/lines'
+import { LINE } from '../src/lines'
 import { alignWords } from '../src/sound/align'
 import { BANDS, NB, SPEED, VENT_SHAPE, atLevel, db, mapBands, undb } from '../src/sound/bands'
 import { BAR, analyse, dBA, noiseIn, scoreAll, scoreAt, sti, type Scene, type Word } from '../src/sound/clarity'
 import { measureDecay } from '../src/sound/decay'
+import { Echo, panelSpots } from '../src/sound/echo'
 import { splitBands } from '../src/sound/fft'
 import { renderNoise, renderResponse } from '../src/sound/render'
 import { EARLY, FOCUS, SAMPLE_ROOM, deskAt, earlyEnergy, lateEnergy, respond, reverbTime, seats, talkerAt, volume, type Room } from '../src/sound/room'
@@ -12,7 +13,7 @@ import { START, decode, encode, findFix } from '../src/state'
 import { readWav } from './wav'
 
 const quiz = readWav('public/voice/quiz.wav')
-const speech = analyse(quiz.x, quiz.rate, LINES.quiz.words)
+const speech = analyse(quiz.x, quiz.rate, LINE)
 const scene: Scene = START
 const talker = talkerAt(SAMPLE_ROOM)
 const energy = (x: ArrayLike<number>) => Array.from(x).reduce((s, v) => s + v * v, 0)
@@ -141,7 +142,7 @@ describe('recordings', () => {
   test.each(['quiz-am_michael', 'quiz-bf_emma'])('finds each word in another voice: %s', (name) => {
     const truth: Word[] = JSON.parse(readFileSync('tests/data/words.json', 'utf8'))[name].map(([text, from, to]: [string, number, number]) => ({ text, from, to }))
     const other = readWav(`tests/data/${name}.wav`)
-    const got = alignWords(quiz.x, quiz.rate, LINES.quiz.words, other.x, other.rate)
+    const got = alignWords(quiz.x, quiz.rate, LINE, other.x, other.rate)
     got.forEach((w, i) => expect(Math.abs(w.from - truth[i].from)).toBeLessThan(0.12))
   })
 })
@@ -157,9 +158,33 @@ describe('links', () => {
   })
   test('a broken link cannot break the page', () => {
     expect(decode('')).toBeNull()
-    const s = decode('w=9999&l=-4&h=x&p=1e9&s=Z9&t=nope&rt=1_2')!
-    expect(s.room.panels).toBe(60)
+    const s = decode('w=9999&l=-4&h=x&p=1e9&s=Z9&rt=1_2')!
+    expect(s.room.panels).toBe(80)
     expect(seats(s.room).some((q) => q.id === s.seat)).toBe(true)
-    expect(s.line).toBe('quiz')
+  })
+})
+
+describe('echo view', () => {
+  test.each([0, 39])('packets die out as fast as the echo does, with %i panels', (panels) => {
+    const room = { ...SAMPLE_ROOM, panels }
+    const e = new Echo(room, 0, 0.001, 6000)
+    e.advance(0.1)
+    const a = e.flying
+    e.advance(0.3)
+    const rt = (0.2 * 13.816) / Math.log(a / e.flying)
+    expect(Math.abs(rt / reverbTime(room)[3] - 1)).toBeLessThan(0.2)
+  })
+  test('packets stay inside the room and every one is counted', () => {
+    const e = new Echo({ ...SAMPLE_ROOM, panels: 20 }, 0, 0.2, 800)
+    for (let t = 0.01; t < 0.4; t += 0.01) e.advance(t)
+    expect(e.sent).toBe(800)
+    expect(e.flying).toBe(e.alive.reduce((s, v) => s + v, 0))
+    for (let i = 0; i < 800; i++) {
+      expect(e.pos[i * 3]).toBeLessThanOrEqual(SAMPLE_ROOM.w + 1e-4)
+      expect(e.pos[i * 3 + 2]).toBeGreaterThanOrEqual(0)
+    }
+  })
+  test('every panel asked for gets a place', () => {
+    expect(panelSpots({ ...SAMPLE_ROOM, panels: 80 }).length).toBe(80)
   })
 })

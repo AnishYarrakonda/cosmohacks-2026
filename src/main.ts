@@ -5,70 +5,58 @@ import { Board } from './board'
 import { Classroom } from './classroom'
 import { Engine, Recorder } from './engine'
 import { HOW } from './how'
-import { LINES, type LineId } from './lines'
+import { LINE } from './lines'
 import { alignWords } from './sound/align'
-import { BAR, LOST, analyse, dBA, noiseIn, scoreAll, scoreAt, type Scene, type SeatScore, type Speech, type Word } from './sound/clarity'
+import { BAR, LOST, analyse, scoreAll, scoreAt, type Scene, type SeatScore, type Speech, type Word } from './sound/clarity'
 import { measureDecay, type Decay } from './sound/decay'
+import { Echo } from './sound/echo'
 import { FT, deskAt, reverbTime, seats, volume, worstMidRT, type Room } from './sound/room'
 import { LIMITS, START, decode, encode, findFix, type State } from './state'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const RATINGS = ['Bad', 'Poor', 'Fair', 'Good', 'Great']
-const rating = (sti: number) => [0.3, 0.45, 0.6, 0.75].filter((t) => sti >= t).length
+const RATINGS = ['bad', 'poor', 'fair', 'good', 'excellent']
+const rating = (sti: number) => RATINGS[[0.3, 0.45, 0.6, 0.75].filter((t) => sti >= t).length]
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 type Clip = { audio: AudioBuffer; speech: Speech; words: Word[] }
 
 let state: State = decode(location.hash) ?? structuredClone(START)
 let original: Scene = untreated(state)
+/** Listening right next to the teacher instead of at a desk. */
 let near = false
 let showBefore = false
 let clip: Clip | null = null
-let own: { line: LineId; clip: Clip } | null = null
+let sample: Clip | null = null
 let scores: SeatScore[] = []
 let here: SeatScore | null = null
-const clips = new Map<LineId, Clip>()
 
 const board = new Board()
-const room3d = new Classroom($('stage'), board)
+const room3d = new Classroom($('stage'), board, sitAt)
 const engine = new Engine()
 
 function untreated(s: State): Scene {
-  return { room: { ...s.room, panels: 0, ceiling: 'plaster', floor: 'vinyl' }, vent: s.vent, voice: s.voice, bar: s.bar }
+  return { room: { ...s.room, panels: 0 }, vent: s.vent, bar: s.bar }
 }
 /** The room being looked at and listened to right now. */
-const live = (): Scene => (showBefore ? { ...original, bar: state.bar, voice: state.voice } : state)
-const seatNow = () => seats(state.room).find((s) => s.id === state.seat)!
-const earNow = () => (near ? deskAt(state.room) : seatNow())
-const changed = () =>
-  state.room.panels !== original.room.panels || state.room.ceiling !== original.room.ceiling || state.room.floor !== original.room.floor || state.vent !== original.vent
+const live = (): Scene => (showBefore ? { ...original, bar: state.bar } : state)
+const earNow = () => (near ? deskAt(state.room) : seats(state.room).find((s) => s.id === state.seat)!)
+const changed = () => state.room.panels !== original.room.panels || state.vent !== original.vent
 
-// ---------- audio clips ----------
+// ---------- the teacher's line ----------
 
-async function load(id: LineId): Promise<Clip> {
-  const hit = clips.get(id)
-  if (hit) return hit
-  const res = await fetch(`/voice/${id}.wav`)
-  if (!res.ok) throw new Error(`voice ${res.status}`)
-  const audio = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await res.arrayBuffer())
-  const words = LINES[id].words
-  const c = { audio, words, speech: analyse(audio.getChannelData(0), audio.sampleRate, words) }
-  clips.set(id, c)
-  return c
-}
-
-async function chooseLine(id: LineId) {
-  const wasPlaying = engine.playing
+async function loadSample() {
   try {
-    const c = await load(id)
-    if (state.line !== id) return
-    clip = c
+    if (!sample) {
+      const res = await fetch('/voice/quiz.wav')
+      if (!res.ok) throw new Error(`voice ${res.status}`)
+      const audio = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await res.arrayBuffer())
+      sample = { audio, words: LINE, speech: analyse(audio.getChannelData(0), audio.sampleRate, LINE) }
+    }
+    clip = sample
+    refresh()
   } catch {
     $('tally').textContent = 'The voice clip did not load. Check your connection and reload.'
-    return
   }
-  if (wasPlaying) start()
-  refresh()
 }
 
 // ---------- drawing ----------
@@ -78,125 +66,109 @@ function drawBoard(time: number) {
   if (!clip || !here) return
   const words = clip.words
   const shown = time < 0 ? -1 : words.filter((w) => time >= w.from + 0.12).length + (words.some((w) => time > w.from && time < w.from + 0.12) ? time : 0)
-  const key = `${shown}|${here.words.map((w) => w.toFixed(3)).join()}|${words[0].text}|${state.bar}|${fontsIn}`
+  const key = `${shown}|${here.words.map((w) => w.toFixed(3)).join()}|${state.bar}|${fontsIn}`
   if (key === drawn) return
   drawn = key
   board.draw(words, here.words, BAR[state.bar], time)
   room3d.boardChanged()
 }
 
-function seatButtons() {
+/** A darker desk hears more words. */
+function shade(b: HTMLElement, share: number) {
+  b.style.background = `color-mix(in oklab, var(--board) ${Math.round(6 + share * 94)}%, #fff)`
+  b.style.color = share > 0.42 ? 'var(--chalk)' : 'var(--ink)'
+}
+
+function deskMap() {
   const box = $('seats')
   const all = seats(state.room)
-  if (box.childElementCount !== all.length || box.dataset.cols !== String(all[all.length - 1].col + 1)) {
-    const cols = all[all.length - 1].col + 1
+  const cols = all[all.length - 1].col + 1
+  if (box.childElementCount !== all.length || box.dataset.cols !== String(cols)) {
     box.dataset.cols = String(cols)
     box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`
     box.replaceChildren(
       ...all.map((s) => {
         const b = document.createElement('button')
-        b.textContent = s.id
-        b.onclick = () => {
-          state.seat = s.id
-          near = false
-          move()
-        }
+        b.onclick = () => sitAt(s.id)
         return b
       }),
     )
   }
   all.forEach((s, i) => {
     const b = box.children[i] as HTMLButtonElement
-    const r = rating(scores[i].sti)
-    b.className = `r${r}`
+    const { clear, words } = scores[i]
+    b.textContent = String(clear)
+    shade(b, clear / words.length)
     b.setAttribute('aria-pressed', String(s.id === state.seat && !near))
-    b.setAttribute('aria-label', `Seat ${s.id}, ${RATINGS[r].toLowerCase()}, ${scores[i].clear} of ${scores[i].words.length} words clear`)
+    b.setAttribute('aria-label', `Desk ${s.id}, ${clear} of ${words.length} words clear`)
   })
-}
-
-function facts() {
-  const sc = live()
-  const rt = worstMidRT(reverbTime({ ...sc.room, students: 0 }))
-  const feet = volume(sc.room) / FT ** 3
-  const limit = feet < 10000 ? 0.6 : feet <= 20000 ? 0.7 : null
-  const worst = scores.reduce((a, s, i) => (s.sti < scores[a].sti ? i : a), 0)
-  const rows: [string, string, boolean][] = [
-    ['Echo, empty room', `${rt.toFixed(1)} s`, limit !== null && rt > limit + 0.05],
-    ['US classroom limit', limit ? `${limit} s` : 'none this big', false],
-    ['Noise at your seat', `${Math.round(dBA(noiseIn(sc)))} dBA`, false],
-    ['Worst seat', `${seats(sc.room)[worst].id}, ${RATINGS[rating(scores[worst].sti)].toLowerCase()}`, false],
-  ]
-  $('facts').replaceChildren(
-    ...rows.flatMap(([a, b, over]) => {
-      const dt = document.createElement('dt')
-      const dd = document.createElement('dd')
-      dt.textContent = a
-      dd.textContent = b
-      if (over) dd.className = 'over'
-      return [dt, dd]
-    }),
-  )
+  $('teacher').setAttribute('aria-pressed', String(near))
 }
 
 function controls() {
-  const r = state.room
-  $<HTMLInputElement>('panels').value = String(r.panels)
-  $('panelsOut').textContent = String(r.panels)
+  $<HTMLInputElement>('panels').value = String(state.room.panels)
+  $('panelsOut').textContent = String(state.room.panels)
   $<HTMLInputElement>('vent').value = String(state.vent)
   $('ventOut').textContent = `${state.vent} dBA`
-  $<HTMLInputElement>('ceiling').checked = r.ceiling === 'acousticTile'
-  $<HTMLInputElement>('floor').checked = r.floor === 'carpet'
-  $<HTMLInputElement>('voice').checked = state.voice === 'raised'
   $<HTMLInputElement>('bar').checked = state.bar === 'excellent'
-  // A measured room already includes its own ceiling and floor.
-  $('ceilingRow').hidden = $('floorRow').hidden = !!r.measured
-  $('atSeat').textContent = `Seat ${state.seat}`
-  $('atSeat').setAttribute('aria-pressed', String(!near))
-  $('atDesk').setAttribute('aria-pressed', String(near))
   const diff = changed()
   if (!diff) showBefore = false
   $('before').hidden = !diff
   $('before').setAttribute('aria-pressed', String(showBefore))
-  $<HTMLSelectElement>('line').value = own && own.line === state.line && clip === own.clip ? 'own' : state.line
+  const room = live().room
+  const rt = worstMidRT(reverbTime({ ...room, students: 0 }))
+  const feet = volume(room) / FT ** 3
+  $('fact').textContent = `${room.measured ? 'Measured' : 'Sample'} room. Empty, it rings for ${rt.toFixed(1)} s. ${feet > 20000 ? 'The US standard sets no limit for a room this big.' : `The US limit is ${feet < 10000 ? 0.6 : 0.7} s.`}`
 }
 
 let audioTimer = 0
+let echoTimer = 0
 /** Work out everything again after a change. */
-function refresh(rehang = true) {
+function refresh() {
   controls()
   const sc = live()
-  if (rehang) room3d.setRoom(sc.room)
+  room3d.setRoom(sc.room)
   if (!clip) return
   scores = scoreAll(sc, clip.speech)
   here = near ? scoreAt(sc, clip.speech, deskAt(sc.room)) : scores[seats(sc.room).findIndex((s) => s.id === state.seat)]
-  seatButtons()
-  facts()
+  deskMap()
   const n = here.words.length
-  const mid = n - here.clear - here.lost
-  $('tally').innerHTML = `<b>${here.clear}</b> of ${n} words clear, <b>${mid}</b> blurred, <b>${here.lost}</b> lost`
+  $('tally').textContent = `${near ? 'Next to the teacher' : `Desk ${state.seat}`}: ${here.clear} of ${n} words clear, ${here.lost} lost`
   $('boardText').textContent = `The board reads: ${clip.words.map((w, i) => `${w.text}${here!.words[i] >= BAR[state.bar] ? '' : here!.words[i] < LOST[state.bar] ? ' (lost)' : ' (blurred)'}`).join(' ')}`
   drawBoard(engine.time())
   clearTimeout(audioTimer)
-  if (engine.playing)
-    audioTimer = window.setTimeout(() => {
-      engine.setRoom(live(), earNow())
-      engine.setVoice(clip!.speech, live())
-    }, 60)
+  if (engine.playing) audioTimer = window.setTimeout(() => engine.setRoom(live(), earNow()), 60)
+  clearTimeout(echoTimer)
+  if (watching) echoTimer = window.setTimeout(startEcho, 150)
 }
 
-function move(jump = false) {
-  room3d.sit(earNow(), near ? null : state.seat, jump)
-  refresh(false)
+function sitAt(id: string) {
+  near = id === 'teacher'
+  if (!near) state.seat = id
+  watch(false)
+  room3d.sit(earNow(), near ? null : id)
+  refresh()
+}
+$('teacher').onclick = () => sitAt('teacher')
+
+/** Show a different room, sitting down without the walk. */
+function arrive() {
+  near = showBefore = false
+  $('fixNote').textContent = ''
+  watch(false)
+  room3d.setRoom(state.room)
+  room3d.sit(earNow(), state.seat, true)
 }
 
-// ---------- playing ----------
+// ---------- listening ----------
 
 function playButton() {
-  $('playText').textContent = engine.playing ? 'Stop' : 'Hear the teacher'
+  $('playText').textContent = engine.playing ? 'Stop' : 'Listen'
   $('playIcon').setAttribute('d', engine.playing ? 'M6 5h12v14H6z' : 'M7 4l13 8-13 8z')
 }
 async function start() {
   if (!clip) return
+  watch(false)
   await engine.wake()
   engine.play(clip.audio, clip.speech, live(), earNow())
   playButton()
@@ -207,10 +179,69 @@ function stop() {
 }
 $('play').onclick = () => (engine.playing ? stop() : start())
 document.addEventListener('visibilitychange', () => document.hidden && stop())
-
-$('atSeat').onclick = () => ((near = false), move())
-$('atDesk').onclick = () => ((near = true), move())
 $('before').onclick = () => ((showBefore = !showBefore), refresh())
+
+// ---------- watching the echo ----------
+
+const SLOW = 16
+const PACKETS = 1500
+const STEP = 0.001
+/** How long the picture freezes when the second word starts, seconds. */
+const HOLD = 1.8
+let watching = false
+let echo: { words: [Echo, Echo]; began: number; second: number; end: number; names: [string, string]; told: boolean } | null = null
+const bare = (w: string) => w.replace(/[.,]/g, '')
+
+function startEcho() {
+  if (!clip) return
+  const [a, b] = [clip.words[1], clip.words[2]]
+  const { room } = live()
+  const at = (t: number) => t - a.from
+  echo = {
+    words: [new Echo(room, 0, at(a.to), PACKETS), new Echo(room, at(b.from), at(b.to), PACKETS, 29)],
+    began: performance.now() + 700,
+    second: at(b.from),
+    end: at(b.to) + 0.12,
+    names: [bare(a.text), bare(b.text)],
+    told: false,
+  }
+  $('say').textContent = `Slowed down ${SLOW} times.`
+}
+
+function watch(on: boolean) {
+  if (on === watching) return
+  watching = on
+  if (on) stop()
+  $('watch').setAttribute('aria-pressed', String(on))
+  $('count').hidden = !on
+  $('tally').classList.toggle('away', on)
+  echo = null
+  room3d.lookDown(on)
+  if (on) startEcho()
+}
+$('watch').onclick = () => watch(!watching)
+
+function stepEcho(now: number) {
+  if (!echo) return
+  const { words, began, second, end, names } = echo
+  let t = Math.max(0, now - began) / 1000
+  const meet = second * SLOW
+  t = t < meet ? t : Math.max(meet, t - HOLD)
+  const time = Math.min(end, t / SLOW)
+  // Even steps, so the same room always gives the same picture.
+  for (let at = words[0].time + STEP; at <= time + 1e-9; at += STEP) for (const w of words) w.advance(at)
+  room3d.showEcho(words)
+  const left = words.map((w) => Math.round((100 * w.flying) / w.total))
+  $('leftA').textContent = `${left[0]}%`
+  $('leftB').textContent = `${left[1]}%`
+  $('nameA').textContent = `of \u201c${names[0]}\u201d in the air`
+  $('nameB').textContent = `of \u201c${names[1]}\u201d in the air`
+  if (!echo.told && time >= second) {
+    echo.told = true
+    $('say').textContent = `\u201c${names[1]}\u201d starts while ${left[0]}% of \u201c${names[0]}\u201d is still bouncing around.`
+  }
+  if (time >= end) echo = null
+}
 
 // ---------- the room ----------
 
@@ -222,35 +253,21 @@ const edit = (f: () => void) => () => {
 }
 $('panels').oninput = edit(() => (state.room = { ...state.room, panels: +$<HTMLInputElement>('panels').value }))
 $('vent').oninput = edit(() => (state.vent = +$<HTMLInputElement>('vent').value))
-$('ceiling').onchange = edit(() => (state.room = { ...state.room, ceiling: $<HTMLInputElement>('ceiling').checked ? 'acousticTile' : 'plaster' }))
-$('floor').onchange = edit(() => (state.room = { ...state.room, floor: $<HTMLInputElement>('floor').checked ? 'carpet' : 'vinyl' }))
-$('voice').onchange = edit(() => (state.voice = $<HTMLInputElement>('voice').checked ? 'raised' : 'normal'))
-$('bar').onchange = edit(() => {
-  state.bar = $<HTMLInputElement>('bar').checked ? 'excellent' : 'good'
-  if (state.bar === 'excellent') $('fixNote').textContent = 'These classmates need a cleaner signal, so the target moves from "good" to "great".'
-})
+$('bar').onchange = edit(() => (state.bar = $<HTMLInputElement>('bar').checked ? 'excellent' : 'good'))
 
 $('fix').onclick = () => {
   if (!clip) return
   showBefore = false
-  const goal = RATINGS[rating(BAR[state.bar])].toLowerCase()
+  const goal = rating(BAR[state.bar])
   const was = state.vent
   const fix = findFix(state, clip.speech, BAR[state.bar])
-  let say: string
-  if (!fix) say = `Nothing here gets every seat to "${goal}", even with the noise turned right down. This room may be too big for one unaided voice.`
-  else {
-    const tiles = fix.ceiling !== state.room.ceiling
-    state.room = { ...state.room, panels: fix.panels, ceiling: fix.ceiling }
+  let say = `Even 80 panels and a silent vent can't bring every desk to \u201c${goal}\u201d here.`
+  if (fix) {
+    state.room = { ...state.room, panels: fix.panels }
     state.vent = fix.vent
-    const needs = [
-      ...(tiles ? ['an acoustic tile ceiling'] : []),
-      ...(fix.panels ? [plural(fix.panels, 'panel')] : []),
-      ...(fix.vent !== was ? [`cutting the noise from ${was} to ${fix.vent} dBA`] : []),
-    ]
-    const list = needs.length > 2 ? `${needs.slice(0, -1).join(', ')}, and ${needs.at(-1)}` : needs.join(' and ')
-    if (!needs.length) say = `Every seat is already "${goal}". No panels needed.`
-    else if (needs.length === 1 && fix.panels) say = `${list} ${fix.panels === 1 ? 'gets' : 'get'} every seat to "${goal}".`
-    else say = `Panels can't do it alone. It takes ${list} to get every seat to "${goal}".`
+    if (fix.vent !== was) say = `It takes ${plural(fix.panels, 'panel')} and noise cut from ${was} to ${fix.vent} dBA to bring every desk to \u201c${goal}\u201d.`
+    else if (fix.panels) say = `${plural(fix.panels, 'panel')} ${fix.panels === 1 ? 'brings' : 'bring'} every desk to a speech rating of \u201c${goal}\u201d.`
+    else say = `Every desk already rates \u201c${goal}\u201d for speech.`
   }
   refresh()
   $('fixNote').textContent = say
@@ -262,31 +279,25 @@ function enter(room: Room) {
   const cols = all[all.length - 1].col + 1
   state.seat = all[all.length - Math.ceil(cols / 2)].id
   original = untreated(state)
-  near = showBefore = false
-  $('fixNote').textContent = ''
+  arrive()
   refresh()
-  move(true)
 }
 
 $('reset').onclick = () => {
   stop()
   state = structuredClone(START)
   original = untreated(state)
-  own = null
-  near = showBefore = false
   history.replaceState(null, '', location.pathname)
-  fillLines()
-  $('fixNote').textContent = ''
-  room3d.setRoom(state.room)
-  chooseLine(state.line).then(() => move(true))
+  arrive()
+  loadSample()
 }
 
 $('share').onclick = async () => {
   const url = `${location.origin}${location.pathname}#${encode(state)}`
   history.replaceState(null, '', url)
   const say = (t: string) => {
-    $('shareText').textContent = t
-    setTimeout(() => ($('shareText').textContent = 'Copy a link to this room'), 2500)
+    $('share').textContent = t
+    setTimeout(() => ($('share').textContent = 'Copy a link to this room'), 2500)
   }
   try {
     await navigator.clipboard.writeText(url)
@@ -298,33 +309,14 @@ $('share').onclick = async () => {
 addEventListener('hashchange', () => {
   const next = decode(location.hash)
   if (!next) return
+  stop()
   state = next
   original = untreated(state)
-  near = showBefore = false
-  room3d.setRoom(state.room)
-  chooseLine(state.line).then(() => move(true))
+  arrive()
+  refresh()
 })
 
-// ---------- lines and your own voice ----------
-
-function fillLines() {
-  const sel = $<HTMLSelectElement>('line')
-  sel.replaceChildren(
-    ...Object.entries(LINES).map(([id, l]) => new Option(l.label, id)),
-    ...(own ? [new Option('My voice', 'own')] : []),
-  )
-}
-$('line').onchange = () => {
-  const v = $<HTMLSelectElement>('line').value
-  if (v === 'own' && own) {
-    state.line = own.line
-    clip = own.clip
-    if (engine.playing) start()
-    return refresh()
-  }
-  state.line = v as LineId
-  chooseLine(state.line)
-}
+// ---------- your own voice ----------
 
 const micTrouble = (e: unknown) => {
   const n = e instanceof DOMException ? e.name : ''
@@ -338,7 +330,7 @@ const meterBar = $('meter').firstElementChild as HTMLElement
 const ownDialog = $<HTMLDialogElement>('own')
 $('openVoice').onclick = () => {
   stop()
-  $('ownLine').textContent = LINES[state.line].words.map((w) => w.text).join(' ')
+  $('ownLine').textContent = LINE.map((w) => w.text).join(' ')
   $('ownNote').textContent = ''
   ownDialog.showModal()
 }
@@ -376,8 +368,8 @@ async function finishOwn() {
     $('ownNote').textContent = 'That was too short or too quiet. Hold the mic closer and read the whole line.'
     return
   }
-  const line = state.line
-  const ref = await load(line)
+  if (!sample) return
+  const ref = sample
   const words = alignWords(ref.audio.getChannelData(0), ref.audio.sampleRate, ref.words, x, rate)
   // Trim the silence around the reading.
   const a = Math.max(0, words[0].from - 0.25)
@@ -386,9 +378,7 @@ async function finishOwn() {
   const moved = words.map((w) => ({ ...w, from: w.from - a, to: w.to - a }))
   const audio = new AudioBuffer({ length: cut.length, sampleRate: rate })
   audio.copyToChannel(cut, 0)
-  own = { line, clip: { audio, words: moved, speech: analyse(cut, rate, moved) } }
-  clip = own.clip
-  fillLines()
+  clip = { audio, words: moved, speech: analyse(cut, rate, moved) }
   ownDialog.close()
   refresh()
   start()
@@ -461,7 +451,7 @@ function plot(x: Float32Array, rate: number, d: Decay | null) {
   }
   const top = lv.reduce((a, b) => Math.max(a, b), -200)
   const y = (v: number) => 14 + ((top - v) / 70) * (c.height - foot - 20)
-  g.fillStyle = '#b9cbe8'
+  g.fillStyle = '#a9bab5'
   lv.forEach((v, i) => g.fillRect(i, y(v), 1, Math.max(0, c.height - foot - y(v))))
   g.fillStyle = '#51656a'
   g.font = `${14 * dpr}px "Atkinson Hyperlegible Next Variable", sans-serif`
@@ -469,7 +459,7 @@ function plot(x: Float32Array, rate: number, d: Decay | null) {
   if (d) {
     const rt = worstMidRT(d.rt)
     const at = (t: number) => ((t + 0.1) / span) * c.width
-    g.strokeStyle = '#c0391f'
+    g.strokeStyle = '#f0b323'
     g.lineWidth = 3 * dpr
     g.beginPath()
     // Pass through the typical level between 50 and 150 ms after the clap.
@@ -528,8 +518,6 @@ $('clapUse').onclick = () => {
     w: +dims.w.value * FT,
     l: +dims.l.value * FT,
     h: +dims.h.value * FT,
-    ceiling: 'plaster',
-    floor: 'vinyl',
     panels: 0,
     students,
     measured: { rt: found.rt, students: +dims.k.value },
@@ -546,7 +534,6 @@ $('howBody').innerHTML = HOW
 $('openHow').onclick = () => $<HTMLDialogElement>('how').showModal()
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => e.target === d && d.close())
 
-$('legend').innerHTML = RATINGS.map((r, i) => `<span class="r${i}">${r}</span>`).join('')
 let fontsIn = false
 document.fonts.load('40px Schoolbell').then(() => {
   fontsIn = true
@@ -555,13 +542,13 @@ document.fonts.load('40px Schoolbell').then(() => {
   drawBoard(-1)
 })
 
-fillLines()
-room3d.setRoom(state.room)
-chooseLine(state.line).then(() => move(true))
+arrive()
+loadSample()
 
 const frame = (now: number) => {
   drawBoard(engine.time())
   if (recorder && ownDialog.open) meterBar.style.transform = `scaleX(${Math.min(1, recorder.level * 2.5)})`
+  stepEcho(now)
   room3d.tick(now)
   requestAnimationFrame(frame)
 }

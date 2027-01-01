@@ -13,55 +13,46 @@
   </head>
   <body>
     <main>
-      <section class="stage" aria-label="View from your seat">
+      <section class="stage" aria-label="The classroom">
         <div class="view" id="stage"></div>
         <header>
           <h1>Back Row</h1>
-          <p>Hear your classroom from any seat.</p>
+          <p>Hear what a classroom does to a teacher's voice.</p>
         </header>
         <p class="sr" id="boardText"></p>
+        <div class="count" id="count" hidden>
+          <p><b id="leftA"></b><span id="nameA"></span></p>
+          <p><b id="leftB"></b><span id="nameB"></span></p>
+          <p class="say" id="say" role="status"></p>
+        </div>
         <div class="bar">
-          <button class="play" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 4l13 8-13 8z" /></svg><span id="playText">Hear the teacher</span></button>
-          <div class="seg" role="group" aria-label="Where you listen">
-            <button id="atSeat" aria-pressed="true">Seat F4</button>
-            <button id="atDesk" aria-pressed="false">Next to the teacher</button>
-          </div>
-          <button class="before" id="before" aria-pressed="false" hidden>Before the fix</button>
+          <button class="play" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 4l13 8-13 8z" /></svg><span id="playText">Listen</span></button>
+          <button class="second" id="watch" aria-pressed="false">Watch the echo</button>
+          <button class="second" id="before" aria-pressed="false" hidden>Before</button>
           <p class="tally" id="tally" aria-live="polite"></p>
         </div>
       </section>
 
       <section class="card" aria-label="Controls">
         <div class="part">
-          <h2>Pick a seat</h2>
-          <div class="plan">
-            <div class="front"><i></i><b>Board</b></div>
-            <div id="seats" class="seats"></div>
-          </div>
-          <p class="legend" id="legend"></p>
+          <h2>Clear words at each desk</h2>
+          <div class="front"><button id="teacher" aria-pressed="false">Teacher</button><b>Board</b></div>
+          <div id="seats" class="seats"></div>
         </div>
 
         <div class="part">
-          <h2>Fix the room</h2>
-          <label class="slide"><span>Sound panels, 2 × 4 ft</span><output id="panelsOut"></output><input id="panels" type="range" min="0" max="60" /></label>
-          <label class="slide"><span>Background noise</span><output id="ventOut"></output><input id="vent" type="range" min="30" max="60" /></label>
-          <div class="ticks">
-            <label id="ceilingRow"><input type="checkbox" id="ceiling" />Acoustic tile ceiling</label>
-            <label id="floorRow"><input type="checkbox" id="floor" />Carpet</label>
-            <label><input type="checkbox" id="voice" />Teacher raises voice</label>
-            <label><input type="checkbox" id="bar" />Hard of hearing or learning English</label>
-          </div>
+          <label class="slide"><span>Sound panels</span><output id="panelsOut"></output><input id="panels" type="range" min="0" max="80" /></label>
           <button class="go" id="fix">Find the fewest panels</button>
           <p class="note" id="fixNote" role="status"></p>
-          <dl class="facts" id="facts"></dl>
+          <label class="slide"><span>Background noise</span><output id="ventOut"></output><input id="vent" type="range" min="30" max="60" /></label>
+          <label class="tick"><input type="checkbox" id="bar" />Hard of hearing or learning English</label>
+          <p class="fact" id="fact"></p>
         </div>
 
-        <div class="part">
-          <h2>Make it yours</h2>
-          <button class="row" id="openClap"><b>Measure a real room</b><span>Clap once. Your mic times the echo.</span></button>
-          <button class="row" id="openVoice"><b>Use your own voice</b><span>Read the line, then hear yourself from the back.</span></button>
-          <label class="pick">What the teacher says<select id="line"></select></label>
-          <button class="row" id="share"><b id="shareText">Copy a link to this room</b><span>Send it to someone who can hang panels.</span></button>
+        <div class="part list">
+          <button id="openClap">Measure a real room with a clap</button>
+          <button id="openVoice">Use your own voice</button>
+          <button id="share">Copy a link to this room</button>
         </div>
         <footer>
           <button class="link" id="openHow">How it works</button>
@@ -74,7 +65,7 @@
     <dialog id="clap" aria-labelledby="clapTitle">
       <form method="dialog"><button class="x" aria-label="Close">×</button></form>
       <h2 id="clapTitle">Measure a real room</h2>
-      <p>Stand near the middle, hold your phone at arm's length, and clap once after you press the button. Nothing is uploaded.</p>
+      <p>Stand near the middle and clap once. The recording stays on your device.</p>
       <fieldset class="dims">
         <legend>Room size in feet</legend>
         <label>Width<input id="dw" type="number" inputmode="decimal" min="15" max="45" step="0.5" /></label>
@@ -94,7 +85,7 @@
     <dialog id="own" aria-labelledby="ownTitle">
       <form method="dialog"><button class="x" aria-label="Close">×</button></form>
       <h2 id="ownTitle">Use your own voice</h2>
-      <p>Read this aloud at a normal pace, close to the mic. Nothing is uploaded.</p>
+      <p>Read this aloud, close to the mic. The recording stays on your device.</p>
       <blockquote id="ownLine"></blockquote>
       <div class="acts"><button class="go" id="ownGo">Start reading</button></div>
       <div class="meter" id="meter" hidden><i></i></div>

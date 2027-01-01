@@ -81,7 +81,7 @@ export class Engine {
     loop.copyToChannel(clip.getChannelData(0), 0)
     this.source = new AudioBufferSourceNode(ctx, { buffer: loop, loop: true })
     this.source.connect(this.voiceIn)
-    this.voiceIn.gain.value = speech.rms * 10 ** ((VOICE[scene.voice] - FULL_SCALE) / 20)
+    this.voiceIn.gain.value = speech.rms * 10 ** ((VOICE - FULL_SCALE) / 20)
     if (!this.noise) {
       const [l, r] = renderNoise(atLevel(VENT_SHAPE.map(undb), 0), ctx.sampleRate)
       const nb = ctx.createBuffer(2, l.length, ctx.sampleRate)
@@ -100,10 +100,6 @@ export class Engine {
     this.source.start(this.startedAt)
     this.period = loop.duration
     this.playing = true
-  }
-
-  setVoice(speech: Speech, scene: Scene) {
-    if (this.ctx) this.voiceIn.gain.setTargetAtTime(speech.rms * 10 ** ((VOICE[scene.voice] - FULL_SCALE) / 20), this.ctx.currentTime, 0.03)
   }
 
   private halt() {

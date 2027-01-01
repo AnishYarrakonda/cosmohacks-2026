@@ -57,7 +57,7 @@ test('predicts clarity in a real classroom from one recording', () => {
   const clap = readWav24('public/voice/classroom-echo.wav')
   const d = measureDecay(clap, RATE)
   if (!d.ok) throw new Error(d.why)
-  const room: Room = { ...SIZE, ceiling: 'plaster', floor: 'vinyl', panels: 0, students: 0, measured: { rt: d.decay.rt, students: 0 } }
+  const room: Room = { ...SIZE, panels: 0, students: 0, measured: { rt: d.decay.rt, students: 0 } }
   const xyz: number[][] = JSON.parse(readFileSync(`${dir}/xyz.json`, 'utf8'))
   const raw = readFileSync(`${dir}/rirs.f32`)
   const all = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4)

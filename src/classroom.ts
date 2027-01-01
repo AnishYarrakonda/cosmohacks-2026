@@ -1,16 +1,15 @@
 import * as THREE from 'three'
 import type { Board } from './board'
-import { PANEL_AREA, facing, seats, talkerAt, type Room, type Seat, type Vec } from './sound/room'
+import { Echo, PANEL, panelSpots } from './sound/echo'
+import { facing, seats, talkerAt, type Room, type Seat, type Vec } from './sound/room'
 
 /** The 3D classroom. x right, y up, z toward the back wall. */
 
 const C = {
   wall: '#dbe4e2',
   band: '#6f9a97',
-  ceiling: '#eef0ec',
   tileA: '#cfc9ba',
   tileB: '#c2bcac',
-  carpet: '#5b6678',
   chair: '#2b5bb0',
   desk: '#c79b62',
   metal: '#6d7679',
@@ -20,6 +19,13 @@ const C = {
 const SHIRTS = ['#8a3b46', '#3f6b57', '#d7d3c8', '#41507a', '#c96f3b', '#6a5a86', '#2f3a40', '#a9b8c4']
 const HAIR = ['#1d1715', '#2b1d16', '#4a2f1f', '#15130f', '#6b4a2c', '#8c6a3f']
 const SKIN = ['#8d5b3e', '#c68d68', '#e0b08d', '#5d3a28', '#a87350', '#edc4a3']
+
+/** The first and second word, in the slowed-down echo view. */
+export const WORD_COLORS = ['#f2f4ea', '#ff8a5c'] as const
+const NIGHT = '#0e1513'
+const DAY = '#c9d3d1'
+
+type Pose = { eye: THREE.Vector3; aim: THREE.Vector3; fov: number }
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -31,16 +37,23 @@ export class Classroom {
   private panels = new THREE.Group()
   private boardTex: THREE.CanvasTexture
   private sun = new THREE.DirectionalLight('#fff4e0', 1.5)
+  private sky = new THREE.HemisphereLight('#ffffff', '#a79f8d', 2.1)
+  private lamps: THREE.Object3D[] = []
+  private desks: THREE.Object3D[] = []
+  private panelMat = new THREE.MeshStandardMaterial({ color: C.panel, roughness: 1, emissive: C.panel, emissiveIntensity: 0.5, transparent: true })
+  private packets: { dots: THREE.Points; tails: THREE.LineSegments }[] = []
+  private above = false
+  private seat: { at: Vec; id: string | null } | null = null
   private key = ''
   private room!: Room
   private boardBox = { x: 0, y: 0, w: 1, h: 1 }
   private pupils = new Map<string, THREE.Object3D>()
-  private pose = { eye: new THREE.Vector3(), look: new THREE.Vector3() }
-  private from = { eye: new THREE.Vector3(), look: new THREE.Vector3() }
+  private pose: Pose = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 50 }
+  private from: Pose = this.pose
   private moveStart = -1
   private dirty = true
 
-  constructor(private host: HTMLElement, board: Board) {
+  constructor(private host: HTMLElement, board: Board, private onSit: (id: string) => void) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' })
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     this.renderer.shadowMap.enabled = true
@@ -50,14 +63,30 @@ export class Classroom {
     this.boardTex = new THREE.CanvasTexture(board.canvas)
     this.boardTex.colorSpace = THREE.SRGBColorSpace
     this.boardTex.anisotropy = 8
-    this.scene.background = new THREE.Color('#c9d3d1')
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#a79f8d', 2.1), this.sun, this.sun.target, this.stuff, this.panels)
+    this.scene.background = new THREE.Color(DAY)
+    this.scene.add(this.sky, this.sun, this.sun.target, this.stuff, this.panels)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.radius = 5
     this.sun.shadow.bias = -0.0006
+    const el = this.renderer.domElement
+    el.addEventListener('pointermove', (e) => (el.style.cursor = e.pointerType === 'mouse' && this.deskAt(e) ? 'pointer' : ''))
+    el.addEventListener('click', (e) => {
+      const id = this.deskAt(e)
+      if (id) this.onSit(id)
+    })
     new ResizeObserver(() => this.resize()).observe(host)
     this.resize()
+  }
+
+  /** The desk under the pointer, if any. */
+  private deskAt(e: MouseEvent): string | null {
+    const box = this.renderer.domElement.getBoundingClientRect()
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), this.camera)
+    let o: THREE.Object3D | null = ray.intersectObjects(this.desks.filter((d) => d.visible), true)[0]?.object ?? null
+    while (o && !o.userData.seat) o = o.parent
+    return o?.userData.seat ?? null
   }
 
   private mat(color: string, rough = 0.9) {
@@ -72,7 +101,7 @@ export class Classroom {
       for (const x of [m.material].flat()) {
         const map = (x as THREE.MeshStandardMaterial).map
         if (map && map !== this.boardTex) map.dispose()
-        x.dispose()
+        if (x !== this.panelMat) x.dispose()
       }
     })
     g.clear()
@@ -89,7 +118,7 @@ export class Classroom {
 
   setRoom(room: Room) {
     this.room = room
-    const key = [room.w, room.l, room.h, room.ceiling, room.floor, room.students].map(String).join()
+    const key = [room.w, room.l, room.h, room.students].map(String).join()
     if (key !== this.key) {
       this.key = key
       this.build(room)
@@ -121,6 +150,8 @@ export class Classroom {
   private build(r: Room) {
     this.clear(this.stuff)
     this.pupils.clear()
+    this.lamps = []
+    this.desks = []
     const { w, l, h } = r
     // Walls: painted block, darker up to a metre.
     const blocks = (span: number) =>
@@ -147,51 +178,24 @@ export class Classroom {
     this.box(0.02, 0.95, l, w - 0.01, 0.475, l / 2, band, this.stuff, false)
 
     // Floor and ceiling.
-    const floor =
-      r.floor === 'vinyl'
-        ? new THREE.MeshStandardMaterial({
-            roughness: 0.45,
-            map: this.texture(128, (g) => {
-              g.fillStyle = C.tileA
-              g.fillRect(0, 0, 128, 128)
-              g.fillStyle = C.tileB
-              g.fillRect(0, 0, 64, 64)
-              g.fillRect(64, 64, 64, 64)
-            }, w / 0.61, l / 0.61),
-          })
-        : new THREE.MeshStandardMaterial({
-            roughness: 1,
-            map: this.texture(128, (g) => {
-              g.fillStyle = C.carpet
-              g.fillRect(0, 0, 128, 128)
-              for (let i = 0; i < 2600; i++) {
-                g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},.07)`
-                g.fillRect((i * 37) % 128, (i * 91 + (i >> 5) * 13) % 128, 2, 2)
-              }
-            }, w / 0.6, l / 0.6),
-          })
+    const floor = new THREE.MeshStandardMaterial({
+      roughness: 0.45,
+      map: this.texture(128, (g) => {
+        g.fillStyle = C.tileA
+        g.fillRect(0, 0, 128, 128)
+        g.fillStyle = C.tileB
+        g.fillRect(0, 0, 64, 64)
+        g.fillRect(64, 64, 64, 64)
+      }, w / 0.61, l / 0.61),
+    })
     this.plane(w, l, floor, (p) => (p.position.set(w / 2, 0, l / 2), (p.rotation.x = -Math.PI / 2)))
-    const ceil =
-      r.ceiling === 'plaster'
-        ? new THREE.MeshBasicMaterial({ color: '#d9ddd6' })
-        : new THREE.MeshBasicMaterial({
-            color: '#dfe2db',
-            map: this.texture(256, (g) => {
-              g.fillStyle = '#eceee8'
-              g.fillRect(0, 0, 256, 256)
-              g.fillStyle = 'rgba(70,80,80,.35)'
-              for (let i = 0; i < 260; i++) g.fillRect((i * 61) % 256, (i * 103 + (i >> 4) * 29) % 256, 2, 2)
-              g.strokeStyle = '#a9b1ae'
-              g.lineWidth = 9
-              g.strokeRect(0, 0, 256, 256)
-            }, w / 0.61, l / 0.61),
-          })
+    const ceil = new THREE.MeshBasicMaterial({ color: '#d9ddd6' })
     this.plane(w, l, ceil, (p) => (p.position.set(w / 2, h, l / 2), (p.rotation.x = Math.PI / 2)))
 
     // Two rows of ceiling lights.
     const glow = new THREE.MeshBasicMaterial({ color: '#fffdf2' })
     for (const x of [w * 0.25, w * 0.75])
-      for (let z = 1.6; z < l - 0.8; z += 2.4) this.box(0.28, 0.06, 1.25, x, h - 0.03, z, glow, this.stuff, false)
+      for (let z = 1.6; z < l - 0.8; z += 2.4) this.lamps.push(this.box(0.28, 0.06, 1.25, x, h - 0.03, z, glow, this.stuff, false))
 
     // Board.
     const bw = Math.min(w * 0.68, 6.2)
@@ -288,6 +292,8 @@ export class Classroom {
     for (const x of [-0.18, 0.18]) for (const z of [-0.14, 0.2]) this.box(0.022, 0.43, 0.022, x, 0.215, z, metal, g)
     if (i % 3) this.box(0.2, 0.012, 0.27, i % 2 ? -0.1 : 0.12, 0.752, -0.47, this.mat(i % 2 ? '#f5f4ee' : '#d9e3ef'), g).rotation.y = ((i * 7) % 5) * 0.08 - 0.16
     g.position.set(s.x, 0, s.y)
+    g.userData.seat = s.id
+    this.desks.push(g)
     this.stuff.add(g)
     if (!taken) return
     const p = new THREE.Group()
@@ -314,77 +320,144 @@ export class Classroom {
     if (style === 3) put(new THREE.CapsuleGeometry(0.03, 0.16, 4, 10), hair, 0, 1.05, 0.13).rotation.x = 0.2
     p.position.set(s.x + (((i * 13) % 7) - 3) * 0.012, (((i * 11) % 5) - 2) * 0.012, s.y)
     p.rotation.y = (((i * 17) % 7) - 3) * 0.05
+    p.userData.seat = s.id
+    this.desks.push(p)
     this.stuff.add(p)
     this.pupils.set(s.id, p)
   }
 
-  /** Hang sound panels on the ceiling, spread evenly, then on the side walls. */
   private hang(r: Room) {
     this.clear(this.panels)
-    const m = this.mat(C.panel, 1)
-    m.emissive = new THREE.Color(C.panel)
-    m.emissiveIntensity = 0.5
-    const PW = 1.2192
-    const PD = 0.6096
-    const most = Math.floor((r.w * r.l * 0.6) / PANEL_AREA)
-    const cols = Math.max(1, Math.floor((r.w - 0.2) / (PW + 0.1)))
-    const rows = Math.max(1, Math.floor((r.l - 0.2) / (PD + 0.12)))
-    const slots: [number, number][] = []
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) slots.push([i, j])
-    // A fixed shuffle that keeps any number of panels well spread.
-    const rank = ([i, j]: [number, number]) => ((i * 0.7548776662 + j * 0.5698402909) % 1)
-    slots.sort((a, b) => rank(a) - rank(b))
-    const up = Math.min(r.panels, most, slots.length)
-    for (const [i, j] of slots.slice(0, up))
-      this.box(PW, 0.05, PD, ((i + 0.5) * r.w) / cols, r.h - 0.14, ((j + 0.5) * r.l) / rows, m, this.panels, false)
-    const along = Math.max(1, Math.floor((r.l - 0.6) / (PW + 0.15)))
-    for (let k = 0; k < r.panels - up; k++) {
-      const side = k % 2
-      const n = k >> 1
-      const y = r.h - 0.5 - Math.floor(n / along) * (PD + 0.1)
-      if (y < 1.1) break
-      this.box(0.05, PD, PW, side ? r.w - 0.03 : 0.03, y, r.l - 0.5 - ((n % along) + 0.5) * ((r.l - 0.6) / along), m, this.panels, false)
+    for (const p of panelSpots(r)) {
+      if (p.on === 'ceiling') this.box(PANEL.long, 0.05, PANEL.short, p.x, p.z - 0.14, p.y, this.panelMat, this.panels, false)
+      else this.box(0.05, PANEL.short, PANEL.long, p.on === 'left' ? 0.03 : p.x - 0.03, p.z, p.y, this.panelMat, this.panels, false)
     }
   }
 
-  /** Move the viewer. `id` hides whoever normally sits there. */
+  /** Move the viewer to a desk. `id` hides whoever normally sits there. */
   sit(at: Vec, id: string | null, jump = false) {
-    for (const [k, p] of this.pupils) p.visible = k !== id
-    const y = Math.min(id ? 1.34 : 1.5, this.room.h - 0.3)
-    this.from = { eye: this.camera.position.clone(), look: this.pose.look.clone() }
-    this.pose = {
-      eye: new THREE.Vector3(at.x, y, at.y + 0.05),
-      look: new THREE.Vector3(this.boardBox.x, this.boardBox.y, 0),
-    }
+    this.seat = { at, id }
+    this.go(jump)
+  }
+
+  /** Lift the roof off and turn the lights down, to see the sound itself. */
+  lookDown(on: boolean) {
+    if (on === this.above) return
+    this.above = on
+    this.sky.intensity = on ? 0.55 : 2.1
+    this.sun.intensity = on ? 0.35 : 1.5
+    this.panelMat.opacity = on ? 0.3 : 1
+    this.panelMat.depthWrite = !on
+    ;(this.scene.background as THREE.Color).set(on ? NIGHT : DAY)
+    for (const l of this.lamps) l.visible = !on
+    if (!on) this.dropPackets()
+    this.go()
+  }
+
+  private go(jump = false) {
+    if (!this.seat) return
+    for (const [k, p] of this.pupils) p.visible = this.above || k !== this.seat.id
+    const now = { eye: this.camera.position.clone(), aim: this.pose.aim.clone(), fov: this.camera.fov }
+    this.pose = this.target()
+    this.from = now
     this.moveStart = jump || reduced() ? -1 : performance.now()
     this.renderer.shadowMap.needsUpdate = true
     this.dirty = true
   }
 
-  /** Widen or narrow the view so the board always fits. */
-  private frame(eye: THREE.Vector3, look: THREE.Vector3) {
+  /** Where the camera should end up, with the view just wide enough. */
+  private target(): Pose {
+    const { w, l, h } = this.room
+    const portrait = this.camera.aspect < 1.15
+    if (this.above) {
+      const corners = [0, w].flatMap((x) => [0, l].flatMap((z) => [0, h].map((y) => new THREE.Vector3(x, y, z))))
+      const eye = new THREE.Vector3(w * 0.5, h + l * 1.15, l * 1.45)
+      // Slide the aim along the floor until the room sits in the middle of the view.
+      const aim = new THREE.Vector3(w * 0.5, 0, 0)
+      let [near, far] = [l, 0]
+      for (let i = 0; i < 16; i++) {
+        aim.z = (near + far) / 2
+        const ys = this.seen(eye, aim, corners).map((v) => v.y)
+        if (Math.max(...ys) + Math.min(...ys) > 0) near = aim.z
+        else far = aim.z
+      }
+      return { eye, aim, fov: this.fit(eye, aim, corners, 1.05, 1.07) }
+    }
+    const { at, id } = this.seat!
     const b = this.boardBox
-    const cam = this.camera
-    cam.position.copy(eye)
-    const portrait = cam.aspect < 1.15
+    const eye = new THREE.Vector3(at.x, Math.min(id ? 1.34 : 1.5, h - 0.3), at.y + 0.05)
     // Aim a bit toward the teacher, so both are in view.
     const teacher = talkerAt(this.room).x
-    const aim = new THREE.Vector3(portrait ? look.x : (b.x + b.w / 2 + teacher - 0.4) / 2, look.y - (portrait ? 0 : 0.12), 0)
-    cam.lookAt(aim)
-    cam.updateMatrixWorld()
-    const inv = cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
-    let tx = 0
-    let ty = 0
+    const aim = new THREE.Vector3(portrait ? b.x : (b.x + b.w / 2 + teacher - 0.4) / 2, b.y - (portrait ? 0 : 0.12), 0)
     const left = portrait ? b.x - b.w / 2 - 0.05 : teacher - 0.35
-    for (const x of [left, b.x + b.w / 2 + 0.05])
-      for (const y of [b.y - b.h / 2, b.y + b.h / 2]) {
-        const v = new THREE.Vector3(x, y, 0).applyMatrix4(inv)
-        tx = Math.max(tx, Math.abs(v.x / v.z))
-        ty = Math.max(ty, Math.abs(v.y / v.z))
+    const see = [left, b.x + b.w / 2 + 0.05].flatMap((x) => [b.y - b.h / 2, b.y + b.h / 2].map((y) => new THREE.Vector3(x, y, 0)))
+    return { eye, aim, fov: this.fit(eye, aim, see, portrait ? 1.02 : 1.06, 1.35) }
+  }
+
+  /** Points as the camera would see them, one unit in front of it. */
+  private seen(eye: THREE.Vector3, aim: THREE.Vector3, points: THREE.Vector3[]): THREE.Vector2[] {
+    const inv = new THREE.Matrix4().lookAt(eye, aim, new THREE.Vector3(0, 1, 0)).setPosition(eye).invert()
+    return points.map((p) => {
+      const v = p.clone().applyMatrix4(inv)
+      return new THREE.Vector2(-v.x / v.z, -v.y / v.z)
+    })
+  }
+
+  private fit(eye: THREE.Vector3, aim: THREE.Vector3, points: THREE.Vector3[], padX: number, padY: number): number {
+    let need = 0
+    for (const v of this.seen(eye, aim, points)) need = Math.max(need, (Math.abs(v.x) * padX) / this.camera.aspect, Math.abs(v.y) * padY)
+    return Math.min(100, (2 * Math.atan(need) * 180) / Math.PI)
+  }
+
+  private frame(p: Pose) {
+    this.camera.position.copy(p.eye)
+    this.camera.lookAt(p.aim)
+    this.camera.fov = p.fov
+    this.camera.updateProjectionMatrix()
+  }
+
+  private dropPackets() {
+    for (const { dots, tails } of this.packets)
+      for (const o of [dots, tails]) {
+        this.scene.remove(o)
+        o.geometry.dispose()
+        ;(o.material as THREE.Material).dispose()
       }
-    const need = Math.max(ty * 1.35, (tx * (portrait ? 1.02 : 1.06)) / cam.aspect)
-    cam.fov = Math.min(100, (2 * Math.atan(need) * 180) / Math.PI)
-    cam.updateProjectionMatrix()
+    this.packets = []
+  }
+
+  /** Draw each word's packets where they are now. */
+  showEcho(words: Echo[]) {
+    if (this.packets.length !== words.length) {
+      this.dropPackets()
+      this.packets = words.map((e, i) => {
+        const buf = (n: number) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
+        const color = WORD_COLORS[i]
+        const dots = new THREE.Points(buf(e.total), new THREE.PointsMaterial({ color, size: 0.085 }))
+        const tails = new THREE.LineSegments(buf(e.total * 2), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.45 }))
+        dots.frustumCulled = tails.frustumCulled = false
+        this.scene.add(dots, tails)
+        return { dots, tails }
+      })
+    }
+    words.forEach((e, i) => {
+      const dot = this.packets[i].dots.geometry.attributes.position as THREE.BufferAttribute
+      const tail = this.packets[i].tails.geometry.attributes.position as THREE.BufferAttribute
+      let n = 0
+      for (let k = 0; k < e.sent; k++) {
+        if (!e.alive[k]) continue
+        const [x, y, z] = [e.pos[k * 3], e.pos[k * 3 + 2], e.pos[k * 3 + 1]]
+        dot.setXYZ(n, x, y, z)
+        tail.setXYZ(n * 2, x, y, z)
+        const clip = (v: number, top: number) => Math.min(top, Math.max(0, v))
+        tail.setXYZ(n * 2 + 1, clip(x - e.dir[k * 3] * 0.4, this.room.w), clip(y - e.dir[k * 3 + 2] * 0.4, this.room.h), clip(z - e.dir[k * 3 + 1] * 0.4, this.room.l))
+        n++
+      }
+      dot.needsUpdate = tail.needsUpdate = true
+      this.packets[i].dots.geometry.setDrawRange(0, n)
+      this.packets[i].tails.geometry.setDrawRange(0, n * 2)
+    })
+    this.dirty = true
   }
 
   boardChanged() {
@@ -397,20 +470,22 @@ export class Classroom {
     if (!w || !h) return
     this.renderer.setSize(w, h)
     this.camera.aspect = w / h
+    if (this.seat) this.pose = this.target()
     this.dirty = true
   }
 
   tick(now: number) {
-    if (!this.room) return
+    if (!this.seat) return
     if (this.moveStart >= 0) {
-      const t = Math.min(1, (now - this.moveStart) / 750)
+      const t = Math.min(1, (now - this.moveStart) / 850)
       const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
-      const eye = this.from.eye.clone().lerp(this.pose.eye, e)
-      eye.y += Math.sin(Math.PI * e) * 0.35 // stand up, walk, sit down
-      this.frame(eye, this.from.look.clone().lerp(this.pose.look, e))
+      const mix = (a: THREE.Vector3, b: THREE.Vector3) => a.clone().lerp(b, e)
+      const eye = mix(this.from.eye, this.pose.eye)
+      if (!this.above) eye.y += Math.sin(Math.PI * e) * 0.35 // stand up, walk, sit down
+      this.frame({ eye, aim: mix(this.from.aim, this.pose.aim), fov: this.from.fov + (this.pose.fov - this.from.fov) * e })
       if (t >= 1) this.moveStart = -1
       this.dirty = true
-    } else if (this.dirty) this.frame(this.pose.eye, this.pose.look)
+    } else if (this.dirty) this.frame(this.pose)
     if (!this.dirty) return
     this.dirty = this.moveStart >= 0
     this.renderer.render(this.scene, this.camera)

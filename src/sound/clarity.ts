@@ -2,9 +2,8 @@ import { A_WEIGHT, BANDS, NB, STI_ALPHA, STI_BETA, VENT_SHAPE, atLevel, db, mapB
 import { splitBands } from './fft'
 import { EARLY, decayRate, earlyEnergy, respond, seats, talkerAt, type Response, type Room, type Vec } from './room'
 
-/** Talker level at 1 m, dBA (ISO 9921 vocal effort). */
-export const VOICE = { normal: 60, raised: 66 } as const
-export type Voice = keyof typeof VOICE
+/** Normal speaking level at 1 m, dBA (ISO 9921). */
+export const VOICE = 60
 
 /** IEC 60268-16 calls 0.60 the start of "good" and 0.75 the start of "excellent". */
 export const BAR = { good: 0.6, excellent: 0.75 } as const
@@ -138,14 +137,14 @@ export function wordClarity(p: Response, s: Speech, voice: number, noise: Bands)
   return scores
 }
 
-export type Scene = { room: Room; vent: number; voice: Voice; bar: Bar }
+export type Scene = { room: Room; vent: number; bar: Bar }
 
 /**
  * `vent` is the noise in the room before any treatment. Soft surfaces soak up
  * noise as well as echo, so it drops as absorption goes up.
  */
 export function noiseIn(scene: Scene): Bands {
-  const bare: Room = { ...scene.room, panels: 0, ceiling: 'plaster', floor: 'vinyl' }
+  const bare: Room = { ...scene.room, panels: 0 }
   const before = decayRate(bare)
   const now = decayRate(scene.room)
   return ventNoise(scene.vent).map((n, b) => (n * before[b]) / now[b])
@@ -158,9 +157,8 @@ export type SeatScore = { sti: number; words: number[]; clear: number; lost: num
 export function scoreAt(scene: Scene, speech: Speech, at: Vec): SeatScore {
   const p = respond(scene.room, talkerAt(scene.room), at)
   const noise = noiseIn(scene)
-  const level = VOICE[scene.voice]
-  const raw = wordClarity(p, speech, level, noise)
-  const overall = sti(p, speech.spectrum, level, noise)
+  const raw = wordClarity(p, speech, VOICE, noise)
+  const overall = sti(p, speech.spectrum, VOICE, noise)
   // The STI sets how good the seat is. The speech sets which words do better or worse.
   const mean = raw.reduce((a, b) => a + b, 0) / Math.max(1, raw.length)
   const words = raw.map((w) => Math.min(1, Math.max(0, overall + w - mean)))

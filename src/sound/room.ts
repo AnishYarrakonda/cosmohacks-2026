@@ -15,10 +15,8 @@ export const MATERIALS = {
   /** Painted block with some windows, pinboards and shelves. */
   wall: [0.14, 0.12, 0.11, 0.11, 0.12, 0.13, 0.13],
   plaster: [0.14, 0.1, 0.06, 0.05, 0.04, 0.03, 0.03],
-  acousticTile: [0.45, 0.5, 0.55, 0.7, 0.75, 0.7, 0.65],
-  /** Floors include a little for the desks and chairs standing on them. */
-  vinyl: [0.04, 0.05, 0.06, 0.07, 0.07, 0.07, 0.07],
-  carpet: [0.04, 0.08, 0.17, 0.4, 0.6, 0.65, 0.65],
+  /** Vinyl tile, with a little added for the desks and chairs standing on it. */
+  floor: [0.04, 0.05, 0.06, 0.07, 0.07, 0.07, 0.07],
   /** 2 inch fabric-wrapped fiberglass panel */
   panel: [0.22, 0.82, 0.99, 0.99, 0.99, 0.99, 0.95],
 } satisfies Record<string, Bands>
@@ -43,8 +41,6 @@ export type Room = {
   w: number
   l: number
   h: number
-  ceiling: 'plaster' | 'acousticTile'
-  floor: 'vinyl' | 'carpet'
   panels: number
   students: number
   /** Decay times measured in the real room, if there are any. */
@@ -54,7 +50,7 @@ export type Room = {
 export const volume = (r: Room) => r.w * r.l * r.h
 export const surface = (r: Room) => 2 * (r.w * r.l + r.w * r.h + r.l * r.h)
 
-type Alphas = { wall: Bands; ceiling: Bands; floor: Bands }
+export type Alphas = { wall: Bands; ceiling: Bands; floor: Bands }
 
 /** Total absorption from Eyring, minus what the air takes. */
 function absorptionFromDecay(r: Room, rt: Bands): Bands {
@@ -84,7 +80,7 @@ export function alphas(r: Room): Alphas {
     base = { wall: even, ceiling: even, floor: even }
     extraStudents = r.students - r.measured.students
   } else {
-    base = { wall: MATERIALS.wall, ceiling: MATERIALS[r.ceiling], floor: MATERIALS[r.floor] }
+    base = { wall: MATERIALS.wall, ceiling: MATERIALS.plaster, floor: MATERIALS.floor }
   }
   const cover = (a: Bands, part: number) => a.map((v, b) => v * (1 - part) + MATERIALS.panel[b] * part)
   return {
@@ -227,8 +223,6 @@ export const SAMPLE_ROOM: Room = {
   w: 28 * FT,
   l: 32 * FT,
   h: 11 * FT,
-  ceiling: 'plaster',
-  floor: 'vinyl',
   panels: 0,
   students: 28,
 }
