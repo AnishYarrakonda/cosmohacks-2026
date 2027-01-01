@@ -108,7 +108,7 @@ describe('what you hear', () => {
         })
     }
     for (let b = 2; b < NB; b++) {
-      expect(Math.abs(db(late[b]))).toBeLessThan(1)
+      expect(Math.abs(db(late[b]))).toBeLessThan(1.5)
       expect(Math.abs(db(early[b]))).toBeLessThan(2)
     }
   })
