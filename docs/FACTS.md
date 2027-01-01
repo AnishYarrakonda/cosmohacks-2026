@@ -8,11 +8,12 @@ Short notes, not a draft. Answer each question in your own words.
 - Students who are hard of hearing or still learning English need a clearer signal than everyone else.
 
 **What does it do?** Which part would you show a friend first?
-- Desk F4 in the sample room: 3 of 12 words clear, 6 blurred, 3 lost.
+- Desk F4 in the sample room: 3 of 12 words clear, 6 a bit smudged, 3 hard to hear. Hard to hear doesn't mean silent. You may still guess the word, but it takes effort.
+- Speech scores across the desks go from 0.51 to 0.61 (mostly "fair") before, to 0.63 to 0.77 ("good") after 61 panels.
 - Watch the echo: 17% of "quiz" is still bouncing around when "moved" starts. With 61 panels it's 5%.
-- After 61 panels: 9 clear, 2 blurred, 1 lost. Every desk rates "good" and the room meets the US echo limit (1.8 s before, 0.6 s after).
+- After 61 panels: 9 clear, 2 a bit smudged, 1 hard to hear. Every desk rates "good" and the room meets the US echo limit (1.8 s before, 0.6 s after).
 - Sixty-one panels covers about half the ceiling's area. About 40 is enough for "good" at every desk. The rest is what it takes to meet the echo limit.
-- The sample clap is from a real classroom that just misses the limit. It needs 5 panels.
+- The sample echo recording is from a real classroom that just misses the limit. It needs 5 panels, and the words barely change.
 - Next to the teacher you get 10 of 12, and the closest desk gets 8. Every other desk gets 3 or 4, front or back, because the echo fills the whole room. The room is the problem, not the seat.
 - You can clap to measure a real room, or read the line in your own voice.
 
@@ -30,6 +31,7 @@ Short notes, not a draft. Answer each question in your own words.
 - The check covers one room with no background noise.
 - Phone mics aren't calibrated, so you set the noise by hand.
 - The sample room is made up.
+- Panels fix the echo. The sample room is still noisy: the US limit for an empty room is 35 dBA.
 - Scores count panels, not where they hang.
 
 **How was AI used?** Be direct, since judges look for this.

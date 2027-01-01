@@ -4,9 +4,9 @@ export const HOW = `
 <h3>The sound</h3>
 <p>The app traces the direct sound and the first bounces off every surface, then adds the slow fade of the echo. The teacher's voice and the room noise are played through that, separately for each ear. Headphones work best.</p>
 <h3>The board</h3>
-<p>Each word is smudged by how far it stands above the echo and the noise. Seats are rated with the Speech Transmission Index, a standard 0 to 1 scale (IEC 60268-16). "Good" starts at 0.60. "Excellent" starts at 0.75, and the box for students who are hard of hearing or learning English aims for that. Spreading a seat's score across single words is this app's own estimate.</p>
+<p>Each word is smudged by how far it stands above the echo and the noise. Smudged means harder to make out, not silent. Seats are rated with the Speech Transmission Index, a standard 0 to 1 scale (IEC 60268-16). "Good" starts at 0.60. "Excellent" starts at 0.75, and the box for students who are hard of hearing or learning English aims for that. Spreading a seat's score across single words is this app's own estimate.</p>
 <h3>The echo view</h3>
-<p>Each word leaves the teacher as 1,500 dots that travel at the speed of sound, slowed down 16 times. A dot disappears when a wall, a person or a panel soaks it up. The dots fade at the same pace as the echo you hear, but they are a picture. The word scores don't use them.</p>
+<p>Each word leaves the teacher as 1,500 dots that travel at the speed of sound, slowed down 16 times. A dot disappears when a wall, a person or a panel soaks it up. The dots fade at the pace of the echo at 1,000 Hz, in the middle of speech. They are a picture. The word scores don't use them.</p>
 <h3>Is it right?</h3>
 <p>It was checked against echoes recorded in a real classroom. Given the room's size and one recording, it predicted the index at 21 other spots with an average error of 0.04. It gets the room's overall level about right, but not the small differences between seats. That was one room with no background noise, so this is an estimate and not an engineering survey.</p>
 <p>The sample room is made up, with typical materials. Scores depend on how many panels there are, not on where they hang. Phone mics aren't calibrated, so you set the noise yourself.</p>

@@ -144,7 +144,7 @@ function controls() {
   $('before').hidden = !diff
   $('before').setAttribute('aria-pressed', String(showBefore))
   const limit = echoLimit(room)
-  $('fact').textContent = `${room.measured ? 'Measured' : 'Sample'} room. Empty, it rings for ${emptyRT(room).toFixed(1)} s. ${limit ? `The US limit is ${limit} s.` : 'The US standard sets no limit for a room this big.'}`
+  $('fact').textContent = `${room.measured ? 'Measured' : 'Sample'} room. Empty, it rings for ${emptyRT(room).toFixed(1)} s. ${limit ? `US limits are ${limit} s and 35 dBA.` : 'The US noise limit is 35 dBA.'}`
 }
 
 let audioTimer = 0
@@ -159,8 +159,8 @@ function refresh() {
   here = near ? scoreAt(sc, clip.speech, deskAt(sc.room)) : scores[seats(sc.room).findIndex((s) => s.id === state.seat)]
   deskMap()
   const n = here.words.length
-  $('tally').textContent = `${near ? 'Next to the teacher' : `Desk ${state.seat}`}: ${here.clear} of ${n} words clear, ${here.lost} lost`
-  $('boardText').textContent = `The board reads: ${clip.words.map((w, i) => `${w.text}${here!.words[i] >= BAR[state.bar] ? '' : here!.words[i] < LOST[state.bar] ? ' (lost)' : ' (blurred)'}`).join(' ')}`
+  $('tally').textContent = `${near ? 'Next to the teacher' : `Desk ${state.seat}`}: ${here.clear} of ${n} words clear, ${here.lost} hard to hear`
+  $('boardText').textContent = `The board reads: ${clip.words.map((w, i) => `${w.text}${here!.words[i] >= BAR[state.bar] ? '' : here!.words[i] < LOST[state.bar] ? ' (hard to hear)' : ' (blurred)'}`).join(' ')}`
   drawBoard(engine.time())
   clearTimeout(audioTimer)
   if (engine.playing) audioTimer = window.setTimeout(() => engine.setRoom(live(), earNow()), 60)
@@ -269,11 +269,11 @@ function stepEcho(now: number) {
   const left = words.map((w) => Math.round((100 * w.flying) / w.total))
   $('leftA').textContent = `${left[0]}%`
   $('leftB').textContent = `${left[1]}%`
+  if (left[1]) $('second').hidden = false
   $('nameA').textContent = `of \u201c${names[0]}\u201d in the air`
   $('nameB').textContent = `of \u201c${names[1]}\u201d in the air`
   if (!echo.told && time >= second) {
     echo.told = true
-    $('second').hidden = false
     $('say').textContent = `\u201c${names[1]}\u201d starts while ${left[0]}% of \u201c${names[0]}\u201d is still bouncing around.`
   }
   if (time >= end) {
@@ -312,6 +312,7 @@ $('fix').onclick = () => {
     else note = `No panels needed to ${aim} for speech.`
   }
   refresh()
+  $('fixNote').scrollIntoView({ block: 'nearest' })
 }
 
 /** Say what was changed in a room that came from a link. */
@@ -483,6 +484,7 @@ function showDecay(x: Float32Array, rate: number, sample: boolean) {
   const verdict = !limit ? '' : rt > limit ? ` That is over the ${limit} s limit for a US classroom this size.` : ` That meets the ${limit} s limit for a US classroom this size.`
   $('clapNote').textContent = `${sample ? 'Echo recorded in a real classroom. ' : ''}Sound takes ${rt.toFixed(2)} s to die away.${verdict}`
   $('clapUse').hidden = false
+  $('clapUse').scrollIntoView({ block: 'nearest' })
 }
 
 /** Level over time, with the measured decay drawn on top. */
@@ -495,7 +497,7 @@ function plot(x: Float32Array, rate: number, d: Decay | null) {
   const g = c.getContext('2d')!
   const foot = 26 * dpr
   const from = Math.max(0, (d?.onset ?? 0) - 0.1)
-  const span = d ? Math.min(2, Math.max(0.9, worstMidRT(d.rt) * 1.3)) : x.length / rate
+  const span = d ? Math.min(2, Math.max(0.4, worstMidRT(d.rt) * 0.8)) : x.length / rate
   const hop = Math.max(1, Math.round((span * rate) / c.width))
   const lv: number[] = []
   for (let i = 0; i < c.width; i++) {
@@ -510,7 +512,8 @@ function plot(x: Float32Array, rate: number, d: Decay | null) {
   lv.forEach((v, i) => g.fillRect(i, y(v), 1, Math.max(0, c.height - foot - y(v))))
   g.fillStyle = '#51656a'
   g.font = `${14 * dpr}px "Atkinson Hyperlegible Next Variable", sans-serif`
-  for (let t = 0; t < span - 0.15; t += 0.5) g.fillText(t ? `${t} s` : 'clap', ((t + (d ? 0.1 : 0)) / span) * c.width, c.height - 6 * dpr)
+  const step = span > 1 ? 0.5 : 0.2
+  for (let t = 0; t < span - 0.15; t += step) g.fillText(t ? `${t.toFixed(1)} s` : 'start', ((t + (d ? 0.1 : 0)) / span) * c.width, c.height - 6 * dpr)
   if (d) {
     const rt = worstMidRT(d.rt)
     const at = (t: number) => ((t + 0.1) / span) * c.width

@@ -346,7 +346,7 @@ export class Classroom {
     this.above = on
     this.sky.intensity = on ? 0.55 : 2.1
     this.sun.intensity = on ? 0.35 : 1.5
-    this.panelMat.opacity = on ? 0.3 : 1
+    this.panelMat.opacity = on ? 0.13 : 1
     this.panelMat.depthWrite = !on
     ;(this.scene.background as THREE.Color).set(on ? NIGHT : DAY)
     for (const l of this.lamps) l.visible = !on
@@ -371,9 +371,11 @@ export class Classroom {
     const portrait = this.camera.aspect < 1.15
     if (this.above) {
       const corners = [0, w].flatMap((x) => [0, l].flatMap((z) => [0, h].map((y) => new THREE.Vector3(x, y, z))))
-      const eye = new THREE.Vector3(w * 0.5, h + l * 1.15, l * 1.45)
+      // Sit a little left of centre on wide screens, which leaves room for the counts.
+      const mid = w * (portrait ? 0.5 : 0.4)
+      const eye = new THREE.Vector3(mid, h + l * 1.15, l * 1.45)
       // Slide the aim along the floor until the room sits in the middle of the view.
-      const aim = new THREE.Vector3(w * 0.5, 0, 0)
+      const aim = new THREE.Vector3(mid, 0, 0)
       let [near, far] = [l, 0]
       for (let i = 0; i < 16; i++) {
         aim.z = (near + far) / 2

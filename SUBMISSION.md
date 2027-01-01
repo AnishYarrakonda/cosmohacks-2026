@@ -42,7 +42,7 @@ https://github.com/AnishYarrakonda/cosmohacks-2026
 1. `docs/images/1-from-the-back.png`
 2. `docs/images/2-watch-the-echo.png`
 3. `docs/images/3-fewest-panels.png`
-4. `docs/images/4-measured-by-clap.png`
+4. `docs/images/4-measure-a-real-room.png`
 
 ## 8. Video
 
@@ -71,7 +71,7 @@ High School
 AI disclosure. The [rules](https://www.cosmohacks.com/rules.html), section 3, say: "Disclose which tools you used and how they helped." Paste this in the AI box, or in Additional info if there isn't one:
 
 ```
-Claude proposed the idea, wrote the code and tests, and drafted the README and demo script. Kokoro, a text-to-speech model, read the sample line. The app itself runs no AI.
+Claude proposed the idea, wrote the code and tests, and drafted the README, the demo script, the tagline and the video description. Kokoro, a text-to-speech model, read the sample line. The app itself runs no AI.
 ```
 
 Prior work, if asked:

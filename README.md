@@ -50,7 +50,7 @@ your voice ──> align.ts ──> when you said each word ──> clarity.ts
 |---|---|
 | `src/sound/room.ts` | Mirror-image tracing for the first 50 ms of bounces, Eyring's equation for the tail |
 | `src/sound/clarity.ts` | Speech Transmission Index for each seat, and a clarity estimate for each word |
-| `src/sound/echo.ts` | Dots for the slow-motion view. Tests check that they fade at the same pace as the calculated echo |
+| `src/sound/echo.ts` | Dots for the slow-motion view. Tests check that they fade at the pace of the calculated echo at 1,000 Hz |
 | `src/sound/render.ts` | Turns the energy model into a two-ear impulse response |
 | `src/sound/decay.ts` | Finds a clap, splits it into bands, fits the decay and rejects bad recordings |
 | `src/sound/align.ts` | Dynamic time warping, to find each word in your reading |
@@ -93,7 +93,7 @@ RIRS=out npx vitest run --dir scripts
 
 ## Credits
 
-- Recorded classroom echoes: Wang et al., *Hearing Anything Anywhere* (CVPR 2024), [DiffRIR dataset](https://zenodo.org/records/11195833), CC BY 4.0. One recording was trimmed, and quiet was added before it, for the sample clap.
+- Recorded classroom echoes: Wang et al., *Hearing Anything Anywhere* (CVPR 2024), [DiffRIR dataset](https://zenodo.org/records/11195833), CC BY 4.0. One recording was trimmed, and quiet was added before it, for the sample echo.
 - Seat ratings: Speech Transmission Index, IEC 60268-16. Voice levels: ISO 9921.
 - Classroom echo limits: ANSI/ASA S12.60, as summarized by the [American Speech-Language-Hearing Association](https://asha.org/siteassets/uploadedfiles/texas-architects-classroom-acoustics-ansi-standard.pdf).
 - three.js (MIT), Vite, TypeScript, Vitest.

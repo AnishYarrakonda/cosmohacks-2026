@@ -6,19 +6,19 @@ Target 2:25. The rules ask for 2 to 3 minutes. Use desktop Chrome at 1440 x 900 
 |---|---|---|
 | 0:00 | Page open, nothing playing. | High School division. I'm Anish, and this is what a teacher sounds like from the back row. |
 | 0:07 | Press "Listen". Let the line play once, without talking. Press "Stop". | (Say nothing for 6 seconds.) |
-| 0:15 | Point at the board, then the desk map. | Twelve words, and three came through clearly. Look at the map: apart from the desk right by the teacher, everyone gets three or four. Front or back barely matters. |
-| 0:26 | Press "Watch the echo" and start talking right away. It freezes at 6 seconds. | Here's why. This is sound, sixteen times slower. White is the word "quiz", bouncing off every wall. (Freeze.) Now the teacher starts the next word, and a sixth of "quiz" is still in the air, covering it up. |
+| 0:15 | Point at the board, then the desk map. | Twelve words, and only three came through clearly. The smudged ones you have to work for. Look at the map: apart from the desk right by the teacher, everyone gets three or four. Front or back barely matters. |
+| 0:26 | Press "Watch the echo" and start talking right away. It freezes at 6 seconds. | Here's why. This is sound, sixteen times slower. White is the word "quiz", bouncing off every wall. (Freeze.) Now the teacher starts the next word, and about a sixth of "quiz" is still in the air, covering it up. |
 | 0:42 | Press "Find the fewest panels". The slow motion plays again. | This finds the fewest sound panels that meet the US echo limit and get every desk to a good rating. Here it's sixty-one. Now only five percent is left when the next word starts. |
 | 0:57 | Press "Listen". After one line press "Before". After another press it again, then "Stop". | This is after. This is before. |
 | 1:15 | Press "Start over", then "Measure a real room with a clap", then "Use a sample recording". | For a real room, you clap once and it times the echo. This one was recorded in a real classroom. It takes two thirds of a second to die away, just over the US limit. |
-| 1:30 | Press "Sit in this room", then "Listen". Let the line play once, then "Stop". Press "Find the fewest panels". | (After the line.) This room is nearly fine already. Five panels bring it under the limit. |
+| 1:30 | Press "Sit in this room", then "Listen". Let the line play once, then "Stop". Press "Find the fewest panels". | (After the line.) This room is nearly fine already. Five panels bring it under the limit, and the words barely change. |
 | 1:45 | Press "Start over", "Use your own voice", then "Start reading". Read the line. Press "Done reading". Let it play once, then press "Stop". | (Read the line on screen.) And that's me, from the back. |
 | 2:04 | Press "How it works". | For AI, I used Claude. It proposed the idea and wrote the code. Kokoro made the sample voice. The app itself runs no AI. It calculates how sound bounces, and it was checked against recordings from a real classroom. |
 | 2:17 | Close the panel. Press "Copy a link to this room". | Then you send the link to someone who can hang panels. That's Back Row. |
 
 ## One-page brief
 
-**What it does.** Plays a teacher's line through the echo and noise at any desk, shows which words survive, shows why in slow motion, and finds the fewest sound panels that fix it and meet the US echo limit.
+**What it does.** Plays a teacher's line through the echo and noise at any desk, shows which words come through clearly, shows why in slow motion, and finds the fewest sound panels that fix it and meet the US echo limit.
 
 **How it works.** Sound reaches you three ways: straight from the teacher, as early bounces, and as a long fading tail. Early bounces within 50 ms add to the word. The tail covers the next word. The app calculates all three in seven frequency bands. Soft surfaces shorten the tail and also lower the noise. In the slow-motion view, each word is 1,500 dots moving at the speed of sound until something soaks them up.
 

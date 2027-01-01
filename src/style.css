@@ -133,7 +133,7 @@ blockquote { margin: 0 0 18px; background: var(--board); color: var(--chalk); bo
   .count b { font-size: 24px; }
   .count .say { font-size: 14px; line-height: 1.25; }
 }
-@media (max-width: 820px) and (orientation: portrait), (max-width: 560px) {
+@media (max-width: 1000px) and (max-aspect-ratio: 6/5), (max-width: 560px) {
   main { display: block; height: auto; }
   .stage { position: sticky; top: 0; z-index: 2; height: 60dvh; min-height: 350px; max-height: 520px; }
   .stage header { position: static; padding: 8px 14px; gap: 10px; order: -1; }
