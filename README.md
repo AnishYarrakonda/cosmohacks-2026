@@ -81,7 +81,7 @@ RIRS=out npx vitest run --dir scripts
 ### Limits
 
 - That check is one room with no background noise. It isn't a survey.
-- The opening classroom is made up, using typical textbook materials and a noise level I picked, 50 dBA. The US limit for an empty classroom is 35.
+- The opening classroom is made up, using typical textbook materials and a noise level picked by hand, 50 dBA. The US limit for an empty classroom is 35.
 - The clarity of a single word is this project's own estimate. It spreads the seat's standard rating across words by how far each one stands above echo and noise.
 - Scores depend on how many panels there are, not on where they hang. Only the slow-motion view uses their positions.
 - Noise in a real room is set by hand, because phone microphones aren't calibrated.
