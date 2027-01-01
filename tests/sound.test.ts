@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { LINE } from '../src/lines'
-import { alignWords } from '../src/sound/align'
+import { UNLIKE, alignWords } from '../src/sound/align'
 import { BANDS, NB, SPEED, VENT_SHAPE, atLevel, db, mapBands, undb } from '../src/sound/bands'
 import { BAR, analyse, dBA, noiseIn, scoreAll, scoreAt, sti, type Scene, type Word } from '../src/sound/clarity'
 import { measureDecay } from '../src/sound/decay'
@@ -146,12 +146,21 @@ describe('recordings', () => {
   test.each(['quiz-am_michael', 'quiz-bf_emma'])('finds each word in another voice: %s', (name) => {
     const truth: Word[] = JSON.parse(readFileSync('tests/data/words.json', 'utf8'))[name].map(([text, from, to]: [string, number, number]) => ({ text, from, to }))
     const other = readWav(`tests/data/${name}.wav`)
-    const got = alignWords(quiz.x, quiz.rate, LINE, other.x, other.rate)
+    const { words: got, off } = alignWords(quiz.x, quiz.rate, LINE, other.x, other.rate)
+    expect(off).toBeLessThan(UNLIKE)
     got.forEach((w, i) => expect(Math.abs(w.from - truth[i].from)).toBeLessThan(0.12))
   })
 })
 
+test('beeps are not taken for a reading', () => {
+  const beeps = Float32Array.from({ length: quiz.rate * 6 }, (_, i) => ((i / quiz.rate) % 1 < 0.1 ? 0.5 * Math.sin((2 * Math.PI * 440 * i) / quiz.rate) : 0))
+  expect(alignWords(quiz.x, quiz.rate, LINE, beeps, quiz.rate).off).toBeGreaterThan(UNLIKE)
+})
+
 describe('links', () => {
+  test('a link keeps the noise from before the fix', () => {
+    expect(decode(encode({ ...START, vent: 42 }, 50))!.oldVent).toBe(50)
+  })
   test('a link brings back the same room', () => {
     const s = { ...START, seat: 'C2', vent: 44, room: { ...SAMPLE_ROOM, panels: 12, measured: { rt: mapBands((b) => 1 + b / 10), students: 3 } } }
     const back = decode(encode(s))!

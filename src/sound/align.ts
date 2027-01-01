@@ -8,6 +8,8 @@ import { fft } from './fft'
 
 const STEP = 0.01
 const MELS = 26
+/** Readings of the line land near 5 or 6, steady noise near 9, beeps and claps above 11. */
+export const UNLIKE = 8
 
 function features(x: Float32Array, rate: number): { f: Float64Array[]; level: Float64Array } {
   const N = 1024
@@ -63,7 +65,8 @@ function span(level: Float64Array): [number, number] {
   return [a, z]
 }
 
-export function alignWords(ref: Float32Array, refRate: number, words: Word[], own: Float32Array, ownRate: number): Word[] {
+/** `off` is how unlike the reference the recording sounds. Readings of the same line score low. */
+export function alignWords(ref: Float32Array, refRate: number, words: Word[], own: Float32Array, ownRate: number): { words: Word[]; off: number } {
   const A = features(ref, refRate)
   const B = features(own, ownRate)
   const [a0, a1] = span(A.level)
@@ -113,8 +116,9 @@ export function alignWords(ref: Float32Array, refRate: number, words: Word[], ow
     const k = Math.min(n - 1, Math.max(0, Math.round(sec / STEP) - a0))
     return (b0 + map[k] / Math.max(1, hits[k])) * STEP
   }
-  return words.map((w) => {
+  const timed = words.map((w) => {
     const from = at(w.from)
     return { text: w.text, from, to: Math.max(from + 0.05, at(w.to)) }
   })
+  return { words: timed, off: cost[n * m - 1] / (n + m) }
 }

@@ -6,7 +6,7 @@ import { Classroom } from './classroom'
 import { Engine, Recorder } from './engine'
 import { HOW } from './how'
 import { LINE } from './lines'
-import { alignWords } from './sound/align'
+import { UNLIKE, alignWords } from './sound/align'
 import { BAR, LOST, analyse, scoreAll, scoreAt, type Scene, type SeatScore, type Speech, type Word } from './sound/clarity'
 import { measureDecay, type Decay } from './sound/decay'
 import { Echo } from './sound/echo'
@@ -31,11 +31,24 @@ let scores: SeatScore[] = []
 let here: SeatScore | null = null
 
 const board = new Board()
-const room3d = new Classroom($('stage'), board, sitAt)
+const room3d = openRoom()
 const engine = new Engine()
 
+/** The 3D room, or just the chalkboard on devices that can't draw 3D. */
+function openRoom(): Pick<Classroom, 'setRoom' | 'sit' | 'boardChanged' | 'lookDown' | 'showEcho' | 'tick'> {
+  try {
+    return new Classroom($('stage'), board, sitAt)
+  } catch {
+    $('stage').classList.add('flat')
+    $('stage').append(board.canvas, 'This device can\u2019t draw the 3D room. Everything else still works.')
+    $('watch').hidden = true
+    const skip = () => {}
+    return { setRoom: skip, sit: skip, boardChanged: skip, lookDown: skip, showEcho: skip, tick: skip }
+  }
+}
+
 function untreated(s: State): Scene {
-  return { room: { ...s.room, panels: 0 }, vent: s.vent, bar: s.bar }
+  return { room: { ...s.room, panels: 0 }, vent: s.oldVent ?? s.vent, bar: s.bar }
 }
 /** The room being looked at and listened to right now. */
 const live = (): Scene => (showBefore ? { ...original, bar: state.bar } : state)
@@ -292,11 +305,11 @@ $('fix').onclick = () => {
 
 /** Say what was changed in a room that came from a link. */
 function greet() {
-  if (location.hash.length > 1 && changed()) note = `Someone shared this room with ${plural(state.room.panels, 'panel')}. Press Before to compare.`
+  if (location.hash.length > 1 && changed()) note = `Someone shared this room with ${plural(state.room.panels, 'panel')} and ${state.vent} dBA of noise. Press Before to compare.`
 }
 
 function enter(room: Room, told: string) {
-  state = { ...state, room, seat: '' }
+  state = { ...state, room, seat: '', oldVent: state.vent }
   const all = seats(room)
   const cols = all[all.length - 1].col + 1
   state.seat = all[all.length - Math.ceil(cols / 2)].id
@@ -316,7 +329,7 @@ $('reset').onclick = () => {
 }
 
 $('share').onclick = async () => {
-  const url = `${location.origin}${location.pathname}#${encode(state)}`
+  const url = `${location.origin}${location.pathname}#${encode(state, original.vent)}`
   history.replaceState(null, '', url)
   const say = (t: string) => {
     $('share').textContent = t
@@ -394,7 +407,11 @@ async function finishOwn() {
   }
   if (!sample) return
   const ref = sample
-  const words = alignWords(ref.audio.getChannelData(0), ref.audio.sampleRate, ref.words, x, rate)
+  const { words, off } = alignWords(ref.audio.getChannelData(0), ref.audio.sampleRate, ref.words, x, rate)
+  if (off > UNLIKE) {
+    $('ownNote').textContent = 'That didn\u2019t sound like the line. Read it again, closer to the mic.'
+    return
+  }
   // Trim the silence around the reading.
   const a = Math.max(0, words[0].from - 0.25)
   const z = Math.min(x.length / rate, words[words.length - 1].to + 0.3)
@@ -419,6 +436,9 @@ ownDialog.onclose = () => {
 const clapDialog = $<HTMLDialogElement>('clap')
 const dims = { w: $<HTMLInputElement>('dw'), l: $<HTMLInputElement>('dl'), h: $<HTMLInputElement>('dh'), k: $<HTMLInputElement>('dk') }
 let found: Decay | null = null
+/** Goes up whenever a new recording starts, so an old one can't overwrite it. */
+let take = 0
+let fromSample = false
 $('openClap').onclick = () => {
   stop()
   for (const k of ['w', 'l', 'h'] as const) dims[k].value = String(Math.round((state.room[k] / FT) * 2) / 2)
@@ -446,9 +466,10 @@ function showDecay(x: Float32Array, rate: number, sample: boolean) {
     return
   }
   found = res.decay
+  fromSample = sample
   const limit = echoLimit({ ...state.room, w: +dims.w.value * FT, l: +dims.l.value * FT, h: +dims.h.value * FT })
   const rt = worstMidRT(res.decay.rt)
-  const verdict = !limit ? '' : rt > limit + 0.05 ? ` That is over the ${limit} s limit for a US classroom this size.` : ` That meets the ${limit} s limit for a US classroom this size.`
+  const verdict = !limit ? '' : rt > limit ? ` That is over the ${limit} s limit for a US classroom this size.` : ` That meets the ${limit} s limit for a US classroom this size.`
   $('clapNote').textContent = `${sample ? 'Echo recorded in a real classroom. ' : ''}Sound takes ${rt.toFixed(2)} s to die away.${verdict}`
   $('clapUse').hidden = false
 }
@@ -499,10 +520,12 @@ $('clapGo').onclick = async () => {
   if (!sizesOk()) return
   const btn = $<HTMLButtonElement>('clapGo')
   btn.disabled = true
+  const mine = ++take
   const r = new Recorder()
   try {
     const ctx = await engine.wake()
     await r.start(ctx)
+    if (mine !== take) return r.close()
     recorder = r
     for (const [text, ms] of [['Quiet', 700], ['Clap now', 1500], ['Stay quiet', 2000]] as const) {
       btn.textContent = text
@@ -513,13 +536,16 @@ $('clapGo').onclick = async () => {
     showDecay(r.stop(), ctx.sampleRate, false)
   } catch (e) {
     r.close()
-    $('clapNote').textContent = micTrouble(e)
+    if (mine === take) $('clapNote').textContent = micTrouble(e)
   } finally {
     btn.disabled = false
     btn.textContent = 'Start, then clap'
   }
 }
 $('clapSample').onclick = async () => {
+  take++
+  recorder?.close()
+  recorder = null
   try {
     const res = await fetch('/voice/classroom-echo.wav')
     if (!res.ok) throw new Error()
@@ -536,17 +562,19 @@ $('clapSample').onclick = async () => {
 $('clapUse').onclick = () => {
   if (!found || !sizesOk()) return
   clapDialog.close()
-  const students = Math.max(+dims.k.value, 24)
-  enter({
+  const room: Room = {
     w: +dims.w.value * FT,
     l: +dims.l.value * FT,
     h: +dims.h.value * FT,
     panels: 0,
-    students,
+    students: 0,
     measured: { rt: found.rt, students: +dims.k.value },
-  }, `Your echo, with ${students} students in it. Set the noise yourself.`)
+  }
+  room.students = seats(room).length
+  enter(room, `${fromSample ? 'The recorded echo' : 'Your echo'}, with all ${room.students} desks filled. Set the noise yourself.`)
 }
 clapDialog.onclose = () => {
+  take++
   recorder?.close()
   recorder = null
 }

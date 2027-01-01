@@ -1,6 +1,6 @@
 # Design spec
 
-Written on January 1, 2027, after a first version was live, to hold the rework to `WINNING_BUILD_PROTOCOL.md`.
+Written on January 1, 2027, after a first version was live, to guide the rework.
 
 ## Core mechanic
 

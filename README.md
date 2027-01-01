@@ -69,7 +69,7 @@ your voice ──> align.ts ──> when you said each word ──> clarity.ts
 | Average error | 0.04 |
 | Largest error | 0.09 |
 
-So it gets a room's overall clarity about right. It doesn't capture the small differences between seats in that room: the recordings range from 0.69 to 0.80, and the predictions only from 0.68 to 0.72. That is why the app points at the room and not at your seat.
+So it gets a room's overall clarity about right. It doesn't capture the small differences between seats in that room: the recordings range from 0.69 to 0.80, and the predictions only from 0.68 to 0.72. Always guessing the recordings' own average would be off by only 0.03, so read this as a check that the level is right, not as proof that it can rank seats. It also reads a little low at 18 of the 21 spots. That is why the app points at the room and not at your seat.
 
 To repeat it, download `classroomBase.zip` from the link under Credits, then:
 
@@ -88,7 +88,7 @@ RIRS=out npx vitest run --dir scripts
 
 ## AI tools used
 
-- **Claude Code (Claude Opus 5.6)** proposed the idea, wrote the code and tests, and drafted this text, working from my goals and rules. See [CREDITS.md](CREDITS.md) for who did what.
+- **Claude** proposed the idea, wrote the code and tests, and drafted this README.
 - **Kokoro**, a text-to-speech model, read the sample line. It ran once while building. The app itself has no AI model in it.
 
 ## Credits

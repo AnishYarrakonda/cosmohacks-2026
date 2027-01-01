@@ -27,7 +27,7 @@ Anish writes this by hand. The organizers asked teams not to submit an AI-writte
 ## 5. Built With
 
 ```
-typescript, three.js, web-audio-api, canvas, html5, css3, vite, vitest, vercel, claude
+typescript, three.js, web-audio-api, canvas, html5, css3, vite, vitest, vercel
 ```
 
 ## 6. Try It Out links
@@ -57,7 +57,7 @@ Back Row: hear your classroom from any seat (Cosmo Hacks, High School division)
 Description:
 
 ```
-Pick a desk and hear the teacher through its echo and noise. Watch the words bounce around the room in slow motion, then find the fewest sound panels that fix it. Built by Anish Yarrakonda for Cosmo Hacks 2026, High School division. AI disclosure: Claude Code wrote the code, and Kokoro made the sample voice. Classroom echo recordings: Wang et al. 2024, DiffRIR dataset, CC BY 4.0.
+Pick a desk and hear the teacher through its echo and noise. Watch the words bounce around the room in slow motion, then find the fewest sound panels that fix it. Built by Anish Yarrakonda for Cosmo Hacks 2026, High School division. Sample voice: Kokoro text-to-speech. Classroom echo recordings: Wang et al. 2024, DiffRIR dataset, CC BY 4.0.
 ```
 
 ## 9. Additional info
@@ -68,10 +68,10 @@ Division:
 High School
 ```
 
-AI disclosure, if there is a separate box:
+AI disclosure. The [rules](https://www.cosmohacks.com/rules.html), section 3, say: "Disclose which tools you used and how they helped." Paste this in the AI box, or in Additional info if there isn't one:
 
 ```
-I used Claude Code (Claude Opus 5.6). It proposed the idea, wrote the code and tests, and drafted the README and demo script, working from my goals and rules. Kokoro, a text-to-speech model, read the sample line. The app has no AI model in it: the sound is calculated from room acoustics, and the clap test and word matching are signal processing. CREDITS.md in the repo lists who did what.
+Claude proposed the idea, wrote the code and tests, and drafted the README and demo script. Kokoro, a text-to-speech model, read the sample line. The app itself runs no AI.
 ```
 
 Prior work, if asked:

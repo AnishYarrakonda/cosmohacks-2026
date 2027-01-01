@@ -7,7 +7,8 @@ import { FT, SAMPLE_ROOM, echoLimit, emptyRT, seats, type Room } from './sound/r
 export const MAX_PANELS = 80
 export const LIMITS = { w: [15, 45], l: [18, 50], h: [8, 16], vent: [30, 60] } as const
 
-export type State = Scene & { seat: string }
+/** `oldVent` comes from a link: the noise before the sender changed it. */
+export type State = Scene & { seat: string; oldVent?: number }
 
 export const START: State = {
   room: SAMPLE_ROOM,
@@ -20,7 +21,7 @@ const clamp = (v: number, [a, b]: readonly [number, number]) => Math.min(b, Math
 const num = (s: string | null, fallback: number) => (s !== null && s !== '' && Number.isFinite(Number(s)) ? Number(s) : fallback)
 
 /** Put the whole room in the link, so whoever opens it hears the same thing. */
-export function encode(s: State): string {
+export function encode(s: State, oldVent = s.vent): string {
   const r = s.room
   const q = new URLSearchParams({
     w: (r.w / FT).toFixed(1),
@@ -29,6 +30,7 @@ export function encode(s: State): string {
     p: String(r.panels),
     k: String(r.students),
     n: String(s.vent),
+    o: String(oldVent),
     b: s.bar === 'good' ? '0' : '1',
     s: s.seat,
   })
@@ -50,10 +52,12 @@ export function decode(hash: string): State | null {
   if (rt && rt.length === NB + 1 && rt.every(Number.isFinite))
     room.measured = { rt: mapBands((b) => clamp(rt[b], [0.1, 8])), students: Math.round(clamp(rt[NB], [0, 49])) }
   const seat = q.get('s') ?? ''
+  const vent = Math.round(clamp(num(q.get('n'), 50), LIMITS.vent))
   const all = seats(room)
   return {
     room,
-    vent: Math.round(clamp(num(q.get('n'), 50), LIMITS.vent)),
+    vent,
+    oldVent: Math.round(clamp(num(q.get('o'), vent), LIMITS.vent)),
     bar: (q.get('b') === '1' ? 'excellent' : 'good') as Bar,
     seat: all.some((x) => x.id === seat) ? seat : all[all.length - 1].id,
   }
