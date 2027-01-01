@@ -8,24 +8,27 @@ Short notes, not a draft. Answer each question in your own words.
 - Students who are hard of hearing or still learning English need a clearer signal than everyone else.
 
 **What does it do?** Which part would you show a friend first?
-- Seat F4 in the opening room: 3 of 12 words clear, 6 blurred, 3 lost.
-- After 39 panels: 8 clear, 2 blurred, 2 lost, and every seat rated "good".
-- Moving next to the teacher gets you 10 of 12.
+- Desk F4 in the sample room: 3 of 12 words clear, 6 blurred, 3 lost.
+- Watch the echo: 17% of "quiz" is still bouncing around when "moved" starts. With 39 panels it's 7%.
+- After 39 panels: 8 clear, 2 blurred, 2 lost, and every desk rated "good".
+- Next to the teacher you get 10 of 12. But most desks get 3 or 4, front or back, because the echo fills the whole room. The room is the problem, not the seat.
 - You can clap to measure a real room, or read the line in your own voice.
 
 **How does it work?** Explain it like you would to a classmate.
 - The first 50 ms of bounces are traced by mirroring the teacher in each wall. They help you.
 - Everything after that is a fading tail. It covers up the next word.
+- In the slow-motion view, each word is 1,500 dots moving at the speed of sound. Walls, people and panels soak them up.
 - Each word gets a score for how far it stands above the tail and the noise.
 
 **What was hard?**
-- Scoring single words. The standard rates a whole seat, so the seat score is spread over the words.
+- Scoring single words. The standard rates a whole seat, so the seat's score is spread over the words.
 - Knowing if it's right. It was checked against echoes recorded in a real classroom: average error 0.04 at 21 spots, on a 0 to 1 scale.
 
 **What can't it do?**
 - The check covers one room with no background noise.
 - Phone mics aren't calibrated, so you set the noise by hand.
-- The opening room is made up.
+- The sample room is made up.
+- Scores count panels, not where they hang.
 
 **How was AI used?** Be direct, since judges look for this.
 - Claude Code proposed the idea and wrote the code and tests from your goals and rules.

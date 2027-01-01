@@ -11,6 +11,6 @@
 - Drafted the README, the submission text and the demo script
 
 **Kokoro text-to-speech (voice af_heart)**
-- Read the three sample lines
+- Read the sample line
 
 No code here comes from an earlier project. Libraries, fonts and data are listed in the README.

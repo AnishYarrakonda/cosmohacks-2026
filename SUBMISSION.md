@@ -13,7 +13,7 @@ Back Row
 ## 2. Tagline
 
 ```
-Sit in any seat, hear what the teacher sounds like from there, and find the fix that gets every word to the back row.
+Hear a teacher from any desk, watch the echo bury the words, and find the fewest sound panels that fix the room.
 ```
 
 ## 3. Thumbnail
@@ -40,10 +40,9 @@ https://github.com/AnishYarrakonda/cosmohacks-2026
 ## 7. Image gallery, in upload order
 
 1. `docs/images/1-from-the-back.png`
-2. `docs/images/2-fewest-panels.png`
-3. `docs/images/3-measured-by-clap.png`
-4. `docs/images/4-thirteen-or-thirty.png`
-5. `docs/images/5-how-it-works.png`
+2. `docs/images/2-watch-the-echo.png`
+3. `docs/images/3-fewest-panels.png`
+4. `docs/images/4-measured-by-clap.png`
 
 ## 8. Video
 
@@ -58,7 +57,7 @@ Back Row: hear your classroom from any seat (Cosmo Hacks, High School division)
 Description:
 
 ```
-Pick a seat and hear the teacher through that seat's echo and noise, then find the fewest sound panels that fix the room. Built by Anish Yarrakonda for Cosmo Hacks 2026, High School division. AI disclosure: Claude Code wrote the code, and Kokoro made the sample voice. Classroom echo recordings: Wang et al. 2024, DiffRIR dataset, CC BY 4.0.
+Pick a desk and hear the teacher through its echo and noise. Watch the words bounce around the room in slow motion, then find the fewest sound panels that fix it. Built by Anish Yarrakonda for Cosmo Hacks 2026, High School division. AI disclosure: Claude Code wrote the code, and Kokoro made the sample voice. Classroom echo recordings: Wang et al. 2024, DiffRIR dataset, CC BY 4.0.
 ```
 
 ## 9. Additional info
@@ -72,7 +71,7 @@ High School
 AI disclosure, if there is a separate box:
 
 ```
-I used Claude Code (Claude Opus 5.6). It proposed the idea, wrote the code and tests, and drafted the README and demo script, working from my goals and rules. Kokoro, a text-to-speech model, read the three sample lines. The app has no AI model in it: the sound is calculated from room acoustics, and the clap test and word matching are signal processing. CREDITS.md in the repo lists who did what.
+I used Claude Code (Claude Opus 5.6). It proposed the idea, wrote the code and tests, and drafted the README and demo script, working from my goals and rules. Kokoro, a text-to-speech model, read the sample line. The app has no AI model in it: the sound is calculated from room acoustics, and the clap test and word matching are signal processing. CREDITS.md in the repo lists who did what.
 ```
 
 Prior work, if asked:
