@@ -59,12 +59,23 @@ let note = ''
 
 // ---------- the teacher's line ----------
 
+/** One dropped request shouldn't cost the whole demo, so try three times. */
+async function fetchVoice(tries = 3): Promise<ArrayBuffer> {
+  try {
+    const res = await fetch('/voice/quiz.wav', { signal: AbortSignal.timeout(8000) })
+    if (!res.ok) throw new Error(`voice ${res.status}`)
+    return await res.arrayBuffer()
+  } catch (e) {
+    if (tries <= 1) throw e
+    await new Promise((ok) => setTimeout(ok, 600))
+    return fetchVoice(tries - 1)
+  }
+}
+
 async function loadSample() {
   try {
     if (!sample) {
-      const res = await fetch('/voice/quiz.wav')
-      if (!res.ok) throw new Error(`voice ${res.status}`)
-      const audio = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await res.arrayBuffer())
+      const audio = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await fetchVoice())
       sample = { audio, words: LINE, speech: analyse(audio.getChannelData(0), audio.sampleRate, LINE) }
     }
     clip = sample
