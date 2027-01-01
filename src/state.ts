@@ -71,17 +71,21 @@ export function decode(hash: string): State | null {
   }
 }
 
-export type Fix = { panels: number; vent: number } | null
+export type Fix = { panels: number; vent: number; ceiling: Room['ceiling'] } | null
 
 /**
  * Fewest panels that bring every seat up to the bar. If a full set of panels is
- * not enough, turn the noise down one decibel at a time until it is.
+ * not enough, turn the noise down one decibel at a time until it is. If even
+ * that fails, try again under an acoustic tile ceiling.
  */
 export function findFix(scene: Scene, speech: Speech, bar: number): Fix {
-  const works = (panels: number, vent: number) =>
-    scoreAll({ ...scene, vent, room: { ...scene.room, panels } }, speech).every((s) => s.sti >= bar)
-  for (let vent = scene.vent; vent >= LIMITS.vent[0]; vent--) {
-    if (!works(MAX_PANELS, vent)) continue
+  const ceilings: Room['ceiling'][] = scene.room.measured || scene.room.ceiling === 'acousticTile' ? [scene.room.ceiling] : ['plaster', 'acousticTile']
+  for (const ceiling of ceilings) {
+    const works = (panels: number, vent: number) =>
+      scoreAll({ ...scene, vent, room: { ...scene.room, ceiling, panels } }, speech).every((s) => s.sti >= bar)
+    if (!works(MAX_PANELS, LIMITS.vent[0])) continue
+    let vent = scene.vent
+    while (!works(MAX_PANELS, vent)) vent--
     let lo = 0
     let hi = MAX_PANELS
     while (lo < hi) {
@@ -89,7 +93,7 @@ export function findFix(scene: Scene, speech: Speech, bar: number): Fix {
       if (works(mid, vent)) hi = mid
       else lo = mid + 1
     }
-    return { panels: lo, vent }
+    return { panels: lo, vent, ceiling }
   }
   return null
 }

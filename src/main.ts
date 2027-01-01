@@ -237,13 +237,20 @@ $('fix').onclick = () => {
   const was = state.vent
   const fix = findFix(state, clip.speech, BAR[state.bar])
   let say: string
-  if (!fix) say = `No number of panels gets every seat to "${goal}" here, even with the noise turned right down. Try an acoustic ceiling or a smaller room.`
+  if (!fix) say = `Nothing here gets every seat to "${goal}", even with the noise turned right down. This room may be too big for one unaided voice.`
   else {
-    state.room = { ...state.room, panels: fix.panels }
+    const tiles = fix.ceiling !== state.room.ceiling
+    state.room = { ...state.room, panels: fix.panels, ceiling: fix.ceiling }
     state.vent = fix.vent
-    if (!fix.panels && fix.vent === was) say = `Every seat is already "${goal}". No panels needed.`
-    else if (fix.vent === was) say = `${plural(fix.panels, 'panel')} ${fix.panels === 1 ? 'gets' : 'get'} every seat to "${goal}".`
-    else say = `Panels can't do it alone. It takes ${plural(fix.panels, 'panel')} and cutting the noise from ${was} to ${fix.vent} dBA to get every seat to "${goal}".`
+    const needs = [
+      ...(tiles ? ['an acoustic tile ceiling'] : []),
+      ...(fix.panels ? [plural(fix.panels, 'panel')] : []),
+      ...(fix.vent !== was ? [`cutting the noise from ${was} to ${fix.vent} dBA`] : []),
+    ]
+    const list = needs.length > 2 ? `${needs.slice(0, -1).join(', ')}, and ${needs.at(-1)}` : needs.join(' and ')
+    if (!needs.length) say = `Every seat is already "${goal}". No panels needed.`
+    else if (needs.length === 1 && fix.panels) say = `${list} ${fix.panels === 1 ? 'gets' : 'get'} every seat to "${goal}".`
+    else say = `Panels can't do it alone. It takes ${list} to get every seat to "${goal}".`
   }
   refresh()
   $('fixNote').textContent = say
