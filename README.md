@@ -1,6 +1,6 @@
 # Back Row
 
-**Hear a teacher from any desk, watch the echo bury the words, and find the fewest sound panels that fix the room.**
+**Hear what echo and noise do to a teacher's voice, watch the words pile up in slow motion, and find the fewest sound panels that fix the room.**
 
 Live: https://back-row-classroom.vercel.app
 
@@ -12,12 +12,16 @@ Built by Anish Yarrakonda for Cosmo Hacks 2026, High School division. Theme: Tec
 
 - **Listen from any desk.** Click a desk and the view and the sound move there. The teacher's line is played through that desk's own echo and noise, and the chalkboard smudges each word the room covers up.
 - **Watch the echo.** The roof comes off and two words leave the teacher in slow motion. You see how much of the first is still bouncing when the second starts.
-- **Fix the room.** One button finds the fewest sound panels that get every desk to "good". Listen and watch again to compare.
+- **Fix the room.** One button finds the fewest sound panels that meet the US echo limit and get every desk to "good". Listen and watch again to compare.
 - **Measure a real room.** Clap once. The mic times the echo and the app rebuilds that room.
 - **Use your own voice.** Read the line, then hear yourself from the back row.
 - **Send it.** A link carries the whole room, so the person who can hang panels hears what you hear.
 
 Everything runs in the browser. Recordings never leave the device.
+
+## Why
+
+In one study of 32 elementary classrooms in Ohio, most failed the US limits for echo and for noise ([Knecht et al. 2002](https://doi.org/10.1044/1059-0889(2002/009))). You can't see that from a seat plan, and it's hard to ask for panels when nobody can hear what you mean.
 
 ## Run it
 
@@ -65,6 +69,8 @@ your voice ──> align.ts ──> when you said each word ──> clarity.ts
 | Average error | 0.04 |
 | Largest error | 0.09 |
 
+So it gets a room's overall clarity about right. It doesn't capture the small differences between seats in that room: the recordings range from 0.69 to 0.80, and the predictions only from 0.68 to 0.72. That is why the app points at the room and not at your seat.
+
 To repeat it, download `classroomBase.zip` from the link under Credits, then:
 
 ```bash
@@ -75,7 +81,7 @@ RIRS=out npx vitest run --dir scripts
 ### Limits
 
 - That check is one room with no background noise. It isn't a survey.
-- The opening classroom is made up, using typical textbook materials and a noise level inside the range measured in US classrooms.
+- The opening classroom is made up, using typical textbook materials and a noise level I picked, 50 dBA. The US limit for an empty classroom is 35.
 - The clarity of a single word is this project's own estimate. It spreads the seat's standard rating across words by how far each one stands above echo and noise.
 - Scores depend on how many panels there are, not on where they hang. Only the slow-motion view uses their positions.
 - Noise in a real room is set by hand, because phone microphones aren't calibrated.

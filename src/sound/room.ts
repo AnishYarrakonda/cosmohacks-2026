@@ -226,3 +226,10 @@ export const SAMPLE_ROOM: Room = {
   panels: 0,
   students: 28,
 }
+
+/** Longest echo the US standard allows in an empty classroom, seconds. It sets none for very big rooms. */
+export function echoLimit(r: Room): number | null {
+  const feet = volume(r) / FT ** 3
+  return feet > 20000 ? null : feet < 10000 ? 0.6 : 0.7
+}
+export const emptyRT = (r: Room) => worstMidRT(reverbTime({ ...r, students: 0 }))

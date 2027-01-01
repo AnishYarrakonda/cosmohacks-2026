@@ -2,7 +2,7 @@ import { NB, mapBands } from './sound/bands'
 import type { Bar, Scene } from './sound/clarity'
 import { scoreAll } from './sound/clarity'
 import type { Speech } from './sound/clarity'
-import { FT, SAMPLE_ROOM, seats, type Room } from './sound/room'
+import { FT, SAMPLE_ROOM, echoLimit, emptyRT, seats, type Room } from './sound/room'
 
 export const MAX_PANELS = 80
 export const LIMITS = { w: [15, 45], l: [18, 50], h: [8, 16], vent: [30, 60] } as const
@@ -62,12 +62,16 @@ export function decode(hash: string): State | null {
 export type Fix = { panels: number; vent: number } | null
 
 /**
- * Fewest panels that bring every seat up to the bar. If a full set of panels is
- * not enough, turn the noise down one decibel at a time until it is.
+ * Fewest panels that bring every seat up to the bar and the empty room under
+ * the US echo limit. If a full set of panels is not enough, turn the noise down
+ * one decibel at a time until it is.
  */
 export function findFix(scene: Scene, speech: Speech, bar: number): Fix {
-  const works = (panels: number, vent: number) =>
-    scoreAll({ ...scene, vent, room: { ...scene.room, panels } }, speech).every((s) => s.sti >= bar)
+  const limit = echoLimit(scene.room) ?? Infinity
+  const works = (panels: number, vent: number) => {
+    const room = { ...scene.room, panels }
+    return emptyRT(room) <= limit && scoreAll({ ...scene, vent, room }, speech).every((s) => s.sti >= bar)
+  }
   if (!works(MAX_PANELS, LIMITS.vent[0])) return null
   let vent = scene.vent
   while (!works(MAX_PANELS, vent)) vent--

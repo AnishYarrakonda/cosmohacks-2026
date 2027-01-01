@@ -10,7 +10,7 @@ import { alignWords } from './sound/align'
 import { BAR, LOST, analyse, scoreAll, scoreAt, type Scene, type SeatScore, type Speech, type Word } from './sound/clarity'
 import { measureDecay, type Decay } from './sound/decay'
 import { Echo } from './sound/echo'
-import { FT, deskAt, reverbTime, seats, volume, worstMidRT, type Room } from './sound/room'
+import { FT, deskAt, echoLimit, emptyRT, seats, worstMidRT, type Room } from './sound/room'
 import { LIMITS, START, decode, encode, findFix, type State } from './state'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -41,6 +41,8 @@ function untreated(s: State): Scene {
 const live = (): Scene => (showBefore ? { ...original, bar: state.bar } : state)
 const earNow = () => (near ? deskAt(state.room) : seats(state.room).find((s) => s.id === state.seat)!)
 const changed = () => state.room.panels !== original.room.panels || state.vent !== original.vent
+/** What the last button press found. Hidden while the old room is showing. */
+let note = ''
 
 // ---------- the teacher's line ----------
 
@@ -106,19 +108,19 @@ function deskMap() {
 }
 
 function controls() {
-  $<HTMLInputElement>('panels').value = String(state.room.panels)
-  $('panelsOut').textContent = String(state.room.panels)
-  $<HTMLInputElement>('vent').value = String(state.vent)
-  $('ventOut').textContent = `${state.vent} dBA`
-  $<HTMLInputElement>('bar').checked = state.bar === 'excellent'
   const diff = changed()
   if (!diff) showBefore = false
+  const { room, vent } = live()
+  $<HTMLInputElement>('panels').value = String(room.panels)
+  $('panelsOut').textContent = String(room.panels)
+  $<HTMLInputElement>('vent').value = String(vent)
+  $('ventOut').textContent = `${vent} dBA`
+  $<HTMLInputElement>('bar').checked = state.bar === 'excellent'
+  $('fixNote').textContent = showBefore ? '' : note
   $('before').hidden = !diff
   $('before').setAttribute('aria-pressed', String(showBefore))
-  const room = live().room
-  const rt = worstMidRT(reverbTime({ ...room, students: 0 }))
-  const feet = volume(room) / FT ** 3
-  $('fact').textContent = `${room.measured ? 'Measured' : 'Sample'} room. Empty, it rings for ${rt.toFixed(1)} s. ${feet > 20000 ? 'The US standard sets no limit for a room this big.' : `The US limit is ${feet < 10000 ? 0.6 : 0.7} s.`}`
+  const limit = echoLimit(room)
+  $('fact').textContent = `${room.measured ? 'Measured' : 'Sample'} room. Empty, it rings for ${emptyRT(room).toFixed(1)} s. ${limit ? `The US limit is ${limit} s.` : 'The US standard sets no limit for a room this big.'}`
 }
 
 let audioTimer = 0
@@ -154,7 +156,7 @@ $('teacher').onclick = () => sitAt('teacher')
 /** Show a different room, sitting down without the walk. */
 function arrive() {
   near = showBefore = false
-  $('fixNote').textContent = ''
+  note = ''
   watch(false)
   room3d.setRoom(state.room)
   room3d.sit(earNow(), state.seat, true)
@@ -187,7 +189,7 @@ const SLOW = 16
 const PACKETS = 1500
 const STEP = 0.001
 /** How long the picture freezes when the second word starts, seconds. */
-const HOLD = 1.8
+const HOLD = 3
 let watching = false
 let echo: { words: [Echo, Echo]; began: number; second: number; end: number; names: [string, string]; told: boolean } | null = null
 const bare = (w: string) => w.replace(/[.,]/g, '')
@@ -206,20 +208,29 @@ function startEcho() {
     told: false,
   }
   $('say').textContent = `Slowed down ${SLOW} times.`
+  $('second').hidden = true
+  watchLabel()
+}
+function watchLabel() {
+  $('watch').textContent = !watching ? 'Watch the echo' : echo ? 'Stop watching' : 'Watch again'
+  $('watch').setAttribute('aria-pressed', String(watching && !!echo))
 }
 
 function watch(on: boolean) {
   if (on === watching) return
   watching = on
   if (on) stop()
-  $('watch').setAttribute('aria-pressed', String(on))
   $('count').hidden = !on
-  $('tally').classList.toggle('away', on)
+  $('stage').parentElement!.classList.toggle('watching', on)
   echo = null
   room3d.lookDown(on)
   if (on) startEcho()
+  watchLabel()
 }
-$('watch').onclick = () => watch(!watching)
+$('watch').onclick = () => {
+  if (watching && !echo) startEcho()
+  else watch(!watching)
+}
 
 function stepEcho(now: number) {
   if (!echo) return
@@ -238,16 +249,22 @@ function stepEcho(now: number) {
   $('nameB').textContent = `of \u201c${names[1]}\u201d in the air`
   if (!echo.told && time >= second) {
     echo.told = true
+    $('second').hidden = false
     $('say').textContent = `\u201c${names[1]}\u201d starts while ${left[0]}% of \u201c${names[0]}\u201d is still bouncing around.`
   }
-  if (time >= end) echo = null
+  if (time >= end) {
+    echo = null
+    watchLabel()
+  }
 }
 
 // ---------- the room ----------
 
 const edit = (f: () => void) => () => {
+  // Start from what the sliders show.
+  if (showBefore) state = { ...state, vent: original.vent, room: { ...state.room, panels: original.room.panels } }
   showBefore = false
-  $('fixNote').textContent = ''
+  note = ''
   f()
   refresh()
 }
@@ -261,25 +278,31 @@ $('fix').onclick = () => {
   const goal = rating(BAR[state.bar])
   const was = state.vent
   const fix = findFix(state, clip.speech, BAR[state.bar])
-  let say = `Even 80 panels and a silent vent can't bring every desk to \u201c${goal}\u201d here.`
+  const aim = `${echoLimit(state.room) ? 'meet the US echo limit and ' : ''}bring every desk to \u201c${goal}\u201d`
+  note = `Even 80 panels and a silent vent can't ${aim} here.`
   if (fix) {
     state.room = { ...state.room, panels: fix.panels }
     state.vent = fix.vent
-    if (fix.vent !== was) say = `It takes ${plural(fix.panels, 'panel')} and noise cut from ${was} to ${fix.vent} dBA to bring every desk to \u201c${goal}\u201d.`
-    else if (fix.panels) say = `${plural(fix.panels, 'panel')} ${fix.panels === 1 ? 'brings' : 'bring'} every desk to a speech rating of \u201c${goal}\u201d.`
-    else say = `Every desk already rates \u201c${goal}\u201d for speech.`
+    if (fix.vent !== was) note = `It takes ${plural(fix.panels, 'panel')} and noise cut from ${was} to ${fix.vent} dBA to ${aim}.`
+    else if (fix.panels) note = `It takes ${plural(fix.panels, 'panel')} to ${aim} for speech.`
+    else note = `No panels needed to ${aim} for speech.`
   }
   refresh()
-  $('fixNote').textContent = say
 }
 
-function enter(room: Room) {
+/** Say what was changed in a room that came from a link. */
+function greet() {
+  if (location.hash.length > 1 && changed()) note = `Someone shared this room with ${plural(state.room.panels, 'panel')}. Press Before to compare.`
+}
+
+function enter(room: Room, told: string) {
   state = { ...state, room, seat: '' }
   const all = seats(room)
   const cols = all[all.length - 1].col + 1
   state.seat = all[all.length - Math.ceil(cols / 2)].id
   original = untreated(state)
   arrive()
+  note = told
   refresh()
 }
 
@@ -313,6 +336,7 @@ addEventListener('hashchange', () => {
   state = next
   original = untreated(state)
   arrive()
+  greet()
   refresh()
 })
 
@@ -422,10 +446,9 @@ function showDecay(x: Float32Array, rate: number, sample: boolean) {
     return
   }
   found = res.decay
-  const feet = +dims.w.value * +dims.l.value * +dims.h.value
-  const limit = feet < 10000 ? 0.6 : 0.7
+  const limit = echoLimit({ ...state.room, w: +dims.w.value * FT, l: +dims.l.value * FT, h: +dims.h.value * FT })
   const rt = worstMidRT(res.decay.rt)
-  const verdict = feet > 20000 ? '' : rt > limit + 0.05 ? ` That is over the ${limit} s limit for a US classroom this size.` : ` That meets the ${limit} s limit for a US classroom this size.`
+  const verdict = !limit ? '' : rt > limit + 0.05 ? ` That is over the ${limit} s limit for a US classroom this size.` : ` That meets the ${limit} s limit for a US classroom this size.`
   $('clapNote').textContent = `${sample ? 'Echo recorded in a real classroom. ' : ''}Sound takes ${rt.toFixed(2)} s to die away.${verdict}`
   $('clapUse').hidden = false
 }
@@ -521,7 +544,7 @@ $('clapUse').onclick = () => {
     panels: 0,
     students,
     measured: { rt: found.rt, students: +dims.k.value },
-  })
+  }, `Your echo, with ${students} students in it. Set the noise yourself.`)
 }
 clapDialog.onclose = () => {
   recorder?.close()
@@ -543,6 +566,7 @@ document.fonts.load('40px Schoolbell').then(() => {
 })
 
 arrive()
+greet()
 loadSample()
 
 const frame = (now: number) => {

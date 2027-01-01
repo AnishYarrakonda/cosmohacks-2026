@@ -9,6 +9,7 @@ import { Echo, panelSpots } from '../src/sound/echo'
 import { splitBands } from '../src/sound/fft'
 import { renderNoise, renderResponse } from '../src/sound/render'
 import { EARLY, FOCUS, SAMPLE_ROOM, deskAt, earlyEnergy, lateEnergy, respond, reverbTime, seats, talkerAt, volume, type Room } from '../src/sound/room'
+import { emptyRT, echoLimit } from '../src/sound/room'
 import { START, decode, encode, findFix } from '../src/state'
 import { readWav } from './wav'
 
@@ -82,9 +83,12 @@ describe('clarity', () => {
   })
   test('the fix is enough, and one panel fewer is not', () => {
     const fix = findFix(scene, speech, BAR.good)!
-    const worst = (panels: number) => Math.min(...scoreAll({ ...scene, vent: fix.vent, room: { ...scene.room, panels } }, speech).map((s) => s.sti))
-    expect(worst(fix.panels)).toBeGreaterThanOrEqual(BAR.good)
-    expect(worst(fix.panels - 1)).toBeLessThan(BAR.good)
+    const enough = (panels: number) => {
+      const room = { ...scene.room, panels }
+      return emptyRT(room) <= echoLimit(room)! && scoreAll({ ...scene, vent: fix.vent, room }, speech).every((s) => s.sti >= BAR.good)
+    }
+    expect(enough(fix.panels)).toBe(true)
+    expect(enough(fix.panels - 1)).toBe(false)
   })
 })
 

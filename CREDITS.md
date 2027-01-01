@@ -2,6 +2,7 @@
 
 **Anish Yarrakonda**
 - Chose the event, set the goal, and set the rules for quality, originality and honesty
+- Rejected the first version, and wrote the build protocol that the rework follows
 - Records the demo and submits the project
 
 **Claude Code (Claude Opus 5.6)**

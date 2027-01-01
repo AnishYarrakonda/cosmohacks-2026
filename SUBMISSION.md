@@ -13,7 +13,7 @@ Back Row
 ## 2. Tagline
 
 ```
-Hear a teacher from any desk, watch the echo bury the words, and find the fewest sound panels that fix the room.
+Hear what echo and noise do to a teacher's voice, watch the words pile up in slow motion, and find the fewest sound panels that fix the room.
 ```
 
 ## 3. Thumbnail

@@ -8,7 +8,7 @@ export const HOW = `
 <h3>The echo view</h3>
 <p>Each word leaves the teacher as 1,500 dots that travel at the speed of sound, slowed down 16 times. A dot disappears when a wall, a person or a panel soaks it up. The dots fade at the same pace as the echo you hear, but they are a picture. The word scores don't use them.</p>
 <h3>Is it right?</h3>
-<p>It was checked against echoes recorded in a real classroom. Given the room's size and one recording, it predicted the index at 21 other spots with an average error of 0.04. That was one room with no background noise. Treat the results as a good estimate, not an engineering survey.</p>
+<p>It was checked against echoes recorded in a real classroom. Given the room's size and one recording, it predicted the index at 21 other spots with an average error of 0.04. It gets the room's overall level about right, but not the small differences between seats. That was one room with no background noise, so this is an estimate and not an engineering survey.</p>
 <h3>Limits</h3>
 <p>The sample room is made up, with typical materials and noise. Scores depend on how many panels there are, not on where they hang. The noise slider is your own guess for a real room, because phone mics aren't calibrated. Measured rooms keep their real echo, but the app spreads the materials evenly over the walls.</p>
 <h3>Sources</h3>
