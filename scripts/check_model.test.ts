@@ -17,6 +17,8 @@ import { respond, type Room } from '../src/sound/room'
 import { readWav } from '../tests/wav'
 
 const dir = process.env.RIRS!
+/** The recording the app uses as its sample clap. It is not scored against itself. */
+const CLAP = 18
 const RATE = 48000
 const LEN = 48000
 // Dimensions and loudspeaker position published with the recordings, metres.
@@ -61,9 +63,9 @@ test('predicts clarity in a real classroom from one recording', () => {
   const all = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4)
   const flat = mapBands(() => 1)
   const none = mapBands(() => 1e-9)
-  const step = Math.max(1, Math.floor(xyz.length / 210))
   const rows: { dist: number; real: number; model: number }[] = []
-  for (let i = 0; i < xyz.length; i += step) {
+  for (let i = 0; i < xyz.length; i++) {
+    if (i === CLAP) continue
     const seat = { x: xyz[i][0], y: SIZE.l - xyz[i][1], z: xyz[i][2] }
     const dist = Math.hypot(seat.x - SPEAKER.x, seat.y - SPEAKER.y, seat.z - SPEAKER.z)
     const real = recordedSti(all.subarray(i * LEN, (i + 1) * LEN))
@@ -79,7 +81,7 @@ test('predicts clarity in a real classroom from one recording', () => {
     meanRecorded: +mean(rows.map((r) => r.real)).toFixed(3),
     meanPredicted: +mean(rows.map((r) => r.model)).toFixed(3),
     meanError: +mean(abs).toFixed(3),
-    error95: +abs[Math.floor(abs.length * 0.95)].toFixed(3),
+    worstError: +abs[abs.length - 1].toFixed(3),
   }
   console.log(out)
   const bin = (a: number, b: number) => rows.filter((r) => r.dist >= a && r.dist < b)

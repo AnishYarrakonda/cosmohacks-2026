@@ -6,7 +6,7 @@ export const HOW = `
 <h3>The board</h3>
 <p>Each word is smudged by how far it stands above the echo and the noise. Seats are rated with the Speech Transmission Index, a standard 0 to 1 scale (IEC 60268-16). "Good" starts at 0.60, and "great", which the standard calls excellent, starts at 0.75. Spreading a seat's score across single words is this app's own estimate.</p>
 <h3>Is it right?</h3>
-<p>It was checked against echoes recorded in a real classroom. Given the room's size and one recording, it predicted the index at 21 other spots to within 0.05 on average. That was one room with no background noise. Treat the results as a good estimate, not an engineering survey.</p>
+<p>It was checked against echoes recorded in a real classroom. Given the room's size and one recording, it predicted the index at 21 other spots with an average error of 0.04. That was one room with no background noise. Treat the results as a good estimate, not an engineering survey.</p>
 <h3>Limits</h3>
 <p>The opening room is made up, with typical materials and noise. The noise slider is your own guess for a real room, because phone mics aren't calibrated. Measured rooms keep their real echo, but the app spreads the materials evenly over the walls.</p>
 <h3>Sources</h3>
